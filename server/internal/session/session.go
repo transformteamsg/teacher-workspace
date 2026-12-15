@@ -32,11 +32,12 @@ var ErrSupersededNotDeleted = errors.New("session: superseded entry not deleted"
 // Session is one client's state across requests. Obtain one with New or Load;
 // the zero value is not usable. A Session is not safe for concurrent use.
 type Session struct {
-	id        string
-	csrfToken string
-	user      *User
-	data      map[string]any
-	destroyed bool
+	id              string
+	csrfToken       string
+	user            *User
+	authenticatedAt time.Time
+	destroyed       bool
+	data            map[string]any
 
 	// storedID is the ID the session was last loaded or committed under, or
 	// empty if it has been neither.
@@ -45,10 +46,11 @@ type Session struct {
 
 // snapshot is the stored form of a Session.
 type snapshot struct {
-	ID        string         `json:"id"`
-	CSRFToken string         `json:"csrf_token"`
-	User      *User          `json:"user,omitempty"`
-	Data      map[string]any `json:"data,omitempty"`
+	ID              string         `json:"id"`
+	CSRFToken       string         `json:"csrf_token"`
+	User            *User          `json:"user,omitempty"`
+	AuthenticatedAt time.Time      `json:"authenticated_at,omitzero"`
+	Data            map[string]any `json:"data,omitempty"`
 }
 
 // User is the authenticated principal of a Session.
@@ -93,13 +95,18 @@ func Load(ctx context.Context, store Store, id string) (*Session, error) {
 	if snap.CSRFToken == "" {
 		return nil, fmt.Errorf("%w: missing CSRF token", ErrUndecodable)
 	}
+	if snap.User != nil && snap.AuthenticatedAt.IsZero() {
+		return nil, fmt.Errorf("%w: missing authentication time", ErrUndecodable)
+	}
 
 	return &Session{
-		id:        snap.ID,
-		csrfToken: snap.CSRFToken,
-		user:      snap.User,
-		data:      snap.Data,
-		storedID:  snap.ID,
+		id:              snap.ID,
+		csrfToken:       snap.CSRFToken,
+		user:            snap.User,
+		authenticatedAt: snap.AuthenticatedAt,
+		data:            snap.Data,
+
+		storedID: snap.ID,
 	}, nil
 }
 
@@ -126,10 +133,11 @@ func Commit(ctx context.Context, store Store, sess *Session, ttl time.Duration) 
 	}
 
 	data, err := json.Marshal(snapshot{
-		ID:        sess.id,
-		CSRFToken: sess.csrfToken,
-		User:      sess.user,
-		Data:      sess.data,
+		ID:              sess.id,
+		CSRFToken:       sess.csrfToken,
+		User:            sess.user,
+		AuthenticatedAt: sess.authenticatedAt,
+		Data:            sess.data,
 	})
 	if err != nil {
 		return fmt.Errorf("session: unencodable value: %w", err)
@@ -202,6 +210,12 @@ func (s *Session) IsAuthenticated() bool {
 	return s.user != nil
 }
 
+// AuthenticatedAt returns when [Session.SetUser] last attached a user to the
+// session, or the zero time if no user is attached.
+func (s *Session) AuthenticatedAt() time.Time {
+	return s.authenticatedAt
+}
+
 // Get returns the value stored under key, and reports whether it is present and
 // of type T. On a loaded session, numbers are of type float64 and structs of
 // type map[string]any, so read them back as those types.
@@ -232,7 +246,8 @@ func (s *Session) Delete(key string) {
 }
 
 // SetUser attaches a copy of u to the session, replacing any user already
-// attached.
+// attached, and records the current time as when the session was
+// authenticated.
 //
 // To defend against session fixation, it also gives the session a new ID,
 // invalidates every token returned by [Session.CSRFToken] so far, and discards
@@ -243,6 +258,7 @@ func (s *Session) SetUser(u User) {
 
 	u.Attributes = slices.Clone(u.Attributes)
 	s.user = &u
+	s.authenticatedAt = time.Now()
 
 	clear(s.data)
 }
@@ -251,6 +267,7 @@ func (s *Session) SetUser(u User) {
 // [Commit] then removes it from the store.
 func (s *Session) Destroy() {
 	s.user = nil
+	s.authenticatedAt = time.Time{}
 	clear(s.data)
 	s.destroyed = true
 }

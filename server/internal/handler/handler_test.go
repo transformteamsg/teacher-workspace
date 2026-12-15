@@ -20,9 +20,10 @@ func TestHandler_Routes(t *testing.T) {
 		h := &Handler{
 			cfg: &config.Config{
 				Session: config.SessionConfig{
-					Name:             "tw_session",
-					DefaultTTL:       time.Hour,
-					AuthenticatedTTL: time.Hour,
+					Name:                     "tw_session",
+					DefaultTTL:               time.Hour,
+					AuthenticatedIdleTTL:     time.Hour,
+					AuthenticatedAbsoluteTTL: 24 * time.Hour,
 				},
 				Edupass: config.EdupassConfig{
 					EndSessionURL:         &url.URL{Scheme: "https", Host: "edupass.example.com", Path: "/oauth2/logout"},
@@ -66,9 +67,10 @@ func TestHandler_Routes(t *testing.T) {
 		h := &Handler{
 			cfg: &config.Config{
 				Session: config.SessionConfig{
-					Name:             "tw_session",
-					DefaultTTL:       time.Hour,
-					AuthenticatedTTL: time.Hour,
+					Name:                     "tw_session",
+					DefaultTTL:               time.Hour,
+					AuthenticatedIdleTTL:     time.Hour,
+					AuthenticatedAbsoluteTTL: 24 * time.Hour,
 				},
 				Edupass: config.EdupassConfig{
 					EndSessionURL:         &url.URL{Scheme: "https", Host: "edupass.example.com", Path: "/oauth2/logout"},
