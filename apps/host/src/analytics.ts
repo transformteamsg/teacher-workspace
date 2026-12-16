@@ -1,4 +1,4 @@
-import posthog from 'posthog-js';
+import type { PostHog } from 'posthog-js';
 
 import {
   type AnalyticsEvent,
@@ -9,13 +9,27 @@ import {
 const token = import.meta.env.PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
 const host = import.meta.env.PUBLIC_POSTHOG_HOST?.trim();
 
+// Resolves to undefined when the SDK fails to load, so a blocked request never breaks the app.
+let client: Promise<PostHog | undefined> | undefined;
+
 export function initAnalytics() {
   if (!token && !host) return;
   if (!token || !host) {
+    // oxlint-disable-next-line no-console
     console.warn('PostHog requires both PUBLIC_POSTHOG_PROJECT_TOKEN and PUBLIC_POSTHOG_HOST.');
     return;
   }
 
+  client = import('posthog-js').then(
+    ({ default: posthog }) => {
+      initPostHog(posthog, token, host);
+      return posthog;
+    },
+    () => undefined,
+  );
+}
+
+function initPostHog(posthog: PostHog, token: string, host: string) {
   posthog.init(token, {
     api_host: host,
     autocapture: false,
@@ -48,6 +62,8 @@ export function initAnalytics() {
 }
 
 export function track(...[name, properties]: AnalyticsEvent) {
-  if (!token || !host) return;
-  posthog.capture(name, { ...properties, ...getAnalyticsScreen(window.location.pathname) });
+  if (!client) return;
+
+  const eventProperties = { ...properties, ...getAnalyticsScreen(window.location.pathname) };
+  void client.then((posthog) => posthog?.capture(name, eventProperties));
 }

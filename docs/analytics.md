@@ -31,7 +31,7 @@ The sidebar belongs to the host and appears on multiple pages. A Help click on P
 | `page_viewed` | `source`, `app: 'app_shelf'`, `page: 'home'` | The App Shelf was shown. A reload or a return to the page can count as another view. |
 | `help_link_clicked` | `source`, current `app` and `page`, `placement: 'sidebar'` | The user activated the sidebar Help link, not that they submitted feedback. |
 
-Only the App Shelf emits `page_viewed` today. To report Help clicks per App Shelf view, filter both events to `app: 'app_shelf'` and `page: 'home'` over the same period. Don't calculate that ratio for other pages until they emit page views too. The `page_viewed` event replaces `app_shelf_viewed`; existing reports may need to include the older name for historical data.
+Only the App Shelf emits `page_viewed` today. To report Help clicks per App Shelf view, filter both events to `app: 'app_shelf'` and `page: 'home'` over the same period. Don't calculate that ratio for other pages until they emit page views too.
 
 ## Add and verify an event
 
@@ -41,3 +41,5 @@ Only the App Shelf emits `page_viewed` today. To report Help clicks per App Shel
 4. Use mock Edupass and an approved PostHog test project at [localhost:3000](http://localhost:3000/). In Live Events, confirm the action sends exactly one event with the expected name and approved properties, and that unrelated actions don't trigger it.
 
 The host pilot is optional. Set `PUBLIC_POSTHOG_PROJECT_TOKEN` and `PUBLIC_POSTHOG_HOST` in `apps/host/.env` or in the shell before starting the host. Use a public project token, never a personal API key. Without both settings, the host doesn't send analytics.
+
+Pull request images are built without PostHog settings. To enable analytics in release images, set both values as GitHub Actions repository variables before the release build. The frontend reads them at build time, so setting them on a running container has no effect.
