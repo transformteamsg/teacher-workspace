@@ -1,3 +1,6 @@
+import { useEffect, useRef } from 'react';
+
+import { track } from '~/analytics';
 import AllEars from '~/assets/logos/allears.svg?react';
 import Allocate from '~/assets/logos/allocate.svg?react';
 import Appraiser from '~/assets/logos/appraiser.svg?react';
@@ -162,6 +165,14 @@ function getGreeting(): string {
 }
 
 export default function HomeView() {
+  const didTrackView = useRef(false);
+  useEffect(() => {
+    // Strict Mode can run this effect twice for the same page mount.
+    if (didTrackView.current) return;
+    didTrackView.current = true;
+    track('page_viewed');
+  }, []);
+
   return (
     <main className="tw:mx-auto tw:flex tw:max-w-page tw:flex-col tw:gap-8 tw:px-4 tw:py-4.5">
       <h1 className="tw:py-0 tw:text-center tw:text-2xl tw:font-semibold tw:text-foreground">

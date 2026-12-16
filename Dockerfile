@@ -28,6 +28,9 @@ RUN pnpm install --offline --frozen-lockfile --ignore-scripts
 
 COPY apps/host/ ./apps/host/
 
+ARG PUBLIC_POSTHOG_PROJECT_TOKEN
+ARG PUBLIC_POSTHOG_HOST
+
 # Build the host app.
 RUN pnpm --filter=@teacher-workspace/host build
 
