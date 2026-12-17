@@ -1052,11 +1052,27 @@ func TestSession_SetUser(t *testing.T) {
 
 	t.Run("records the current time as when the session was authenticated", func(t *testing.T) {
 		sess := New()
+
 		before := time.Now()
-
 		sess.SetUser(User{Email: "a@example.com"})
-
 		after := time.Now()
+
+		if got := sess.AuthenticatedAt(); got.Before(before) || got.After(after) {
+			t.Errorf("want sess.AuthenticatedAt(): in [%v, %v]; got: %v", before, after, got)
+		}
+	})
+
+	t.Run("replaces an earlier authentication time with the current time", func(t *testing.T) {
+		sess := New()
+		sess.SetUser(User{Email: "a@example.com"})
+		// Back-to-back clock reads can return the same time, which would let a
+		// SetUser that kept the earlier time pass.
+		time.Sleep(time.Millisecond)
+
+		before := time.Now()
+		sess.SetUser(User{Email: "b@example.com"})
+		after := time.Now()
+
 		if got := sess.AuthenticatedAt(); got.Before(before) || got.After(after) {
 			t.Errorf("want sess.AuthenticatedAt(): in [%v, %v]; got: %v", before, after, got)
 		}
