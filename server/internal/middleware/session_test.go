@@ -410,8 +410,8 @@ func TestSession(t *testing.T) {
 		if loaded == nil {
 			t.Fatal("want loaded: non-nil; got: nil")
 		}
-		if got := loaded.ID(); seeded.ID() == got {
-			t.Errorf("want loaded.ID(): != %q; got: %q", seeded.ID(), got)
+		if want, got := seeded.ID(), loaded.ID(); want == got {
+			t.Errorf("want loaded.ID(): != %q; got: %q", want, got)
 		}
 		if loaded.IsAuthenticated() {
 			t.Error("want loaded.IsAuthenticated(): false; got: true")
