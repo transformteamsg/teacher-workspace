@@ -453,7 +453,7 @@ func TestSession(t *testing.T) {
 			t.Fatalf("memstore.Store.Get: %v", err)
 		}
 		if data != nil {
-			t.Errorf("want data: nil; got: %q", data)
+			t.Error("want data: nil; got: non-nil")
 		}
 	})
 
