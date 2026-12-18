@@ -86,6 +86,9 @@ func TestLoad(t *testing.T) {
 		if want := (User{ID: "123456789012"}); !reflect.DeepEqual(want, user) {
 			t.Errorf("want user: %+v; got: %+v", want, user)
 		}
+		if want, got := committed.AuthenticatedAt(), loaded.AuthenticatedAt(); !want.Equal(got) {
+			t.Errorf("want loaded.AuthenticatedAt(): %v; got: %v", want, got)
+		}
 		val, ok := loaded.Get[string]("key")
 		if !ok {
 			t.Fatal("want loaded.Get[string](\"key\") ok: true; got: false")
@@ -132,6 +135,10 @@ func TestLoad(t *testing.T) {
 			{
 				name:  "for an entry without a CSRF token",
 				entry: `{"id":"id-1"}`,
+			},
+			{
+				name:  "for an entry with a user but no authentication time",
+				entry: `{"id":"id-1","csrf_token":"csrf-1","user":{"id":"123456789012"}}`,
 			},
 		}
 
@@ -810,6 +817,18 @@ func TestSession_IsAuthenticated(t *testing.T) {
 	})
 }
 
+func TestSession_AuthenticatedAt(t *testing.T) {
+	t.Run("returns the zero time when no user is attached", func(t *testing.T) {
+		sess := New()
+
+		authenticatedAt := sess.AuthenticatedAt()
+
+		if !authenticatedAt.IsZero() {
+			t.Errorf("want authenticatedAt: zero; got: %v", authenticatedAt)
+		}
+	})
+}
+
 func TestSession_Get(t *testing.T) {
 	t.Run("returns the value stored under the key", func(t *testing.T) {
 		sess := New()
@@ -1031,6 +1050,34 @@ func TestSession_SetUser(t *testing.T) {
 		}
 	})
 
+	t.Run("records the current time as when the session was authenticated", func(t *testing.T) {
+		sess := New()
+
+		before := time.Now()
+		sess.SetUser(User{Email: "a@example.com"})
+		after := time.Now()
+
+		if got := sess.AuthenticatedAt(); got.Before(before) || got.After(after) {
+			t.Errorf("want sess.AuthenticatedAt(): in [%v, %v]; got: %v", before, after, got)
+		}
+	})
+
+	t.Run("replaces an earlier authentication time with the current time", func(t *testing.T) {
+		sess := New()
+		sess.SetUser(User{Email: "a@example.com"})
+		// Back-to-back clock reads can return the same time, which would let a
+		// SetUser that kept the earlier time pass.
+		time.Sleep(time.Millisecond)
+
+		before := time.Now()
+		sess.SetUser(User{Email: "b@example.com"})
+		after := time.Now()
+
+		if got := sess.AuthenticatedAt(); got.Before(before) || got.After(after) {
+			t.Errorf("want sess.AuthenticatedAt(): in [%v, %v]; got: %v", before, after, got)
+		}
+	})
+
 	t.Run("gives the session a new ID", func(t *testing.T) {
 		sess := New()
 		oldID := sess.ID()
@@ -1074,6 +1121,17 @@ func TestSession_Destroy(t *testing.T) {
 
 		if sess.IsAuthenticated() {
 			t.Error("want sess.IsAuthenticated(): false; got: true")
+		}
+	})
+
+	t.Run("clears when the session was authenticated", func(t *testing.T) {
+		sess := New()
+		sess.SetUser(User{Email: "a@example.com"})
+
+		sess.Destroy()
+
+		if got := sess.AuthenticatedAt(); !got.IsZero() {
+			t.Errorf("want sess.AuthenticatedAt(): zero; got: %v", got)
 		}
 	})
 

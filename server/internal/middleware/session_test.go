@@ -27,9 +27,10 @@ func TestSession(t *testing.T) {
 		}
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var loaded *session.Session
@@ -71,10 +72,11 @@ func TestSession(t *testing.T) {
 		}
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
-			Secure:           true,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
+			Secure:                   true,
 		}
 
 		var loaded *session.Session
@@ -109,10 +111,11 @@ func TestSession(t *testing.T) {
 		}
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
-			Secure:           true,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
+			Secure:                   true,
 		}
 
 		var loaded *session.Session
@@ -152,10 +155,11 @@ func TestSession(t *testing.T) {
 		}
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
-			Secure:           true,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
+			Secure:                   true,
 		}
 
 		var loaded *session.Session
@@ -192,9 +196,10 @@ func TestSession(t *testing.T) {
 		store := newFakeStore(t)
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var loaded *session.Session
@@ -218,9 +223,10 @@ func TestSession(t *testing.T) {
 		store := newFakeStore(t)
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var loaded *session.Session
@@ -254,9 +260,10 @@ func TestSession(t *testing.T) {
 		})
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var loaded *session.Session
@@ -290,9 +297,10 @@ func TestSession(t *testing.T) {
 		})
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
@@ -325,6 +333,178 @@ func TestSession(t *testing.T) {
 		}
 	})
 
+	t.Run("loads the session when the session cookie names an authenticated session before the end of its absolute TTL", func(t *testing.T) {
+		store := newFakeStore(t)
+		seeded := session.New()
+		seeded.SetUser(session.User{Email: "teacher@example.com"})
+		if err := session.Commit(t.Context(), store.Store, seeded, time.Hour); err != nil {
+			t.Fatalf("session.Commit: %v", err)
+		}
+
+		opts := SessionOptions{
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
+		}
+		deadline := seeded.AuthenticatedAt().Add(opts.AuthenticatedAbsoluteTTL)
+		opts.now = func() time.Time { return deadline.Add(-time.Second) }
+
+		var loaded *session.Session
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			loaded, _ = SessionFromContext(r.Context())
+		})
+
+		ctx := WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+
+		req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+		req.AddCookie(&http.Cookie{
+			Name:  opts.Name,
+			Value: seeded.ID(),
+		})
+		rec := httptest.NewRecorder()
+
+		Session(store, opts)(next).ServeHTTP(rec, req)
+
+		if loaded == nil {
+			t.Fatal("want loaded: non-nil; got: nil")
+		}
+		if want, got := seeded.ID(), loaded.ID(); want != got {
+			t.Errorf("want loaded.ID(): %q; got: %q", want, got)
+		}
+	})
+
+	t.Run("creates a new session when the session cookie names an authenticated session at the end of its absolute TTL", func(t *testing.T) {
+		store := newFakeStore(t)
+		seeded := session.New()
+		seeded.SetUser(session.User{Email: "teacher@example.com"})
+		if err := session.Commit(t.Context(), store.Store, seeded, time.Hour); err != nil {
+			t.Fatalf("session.Commit: %v", err)
+		}
+
+		opts := SessionOptions{
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
+		}
+		deadline := seeded.AuthenticatedAt().Add(opts.AuthenticatedAbsoluteTTL)
+		opts.now = func() time.Time { return deadline }
+
+		var loaded *session.Session
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			loaded, _ = SessionFromContext(r.Context())
+		})
+
+		ctx := WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+
+		req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+		req.AddCookie(&http.Cookie{
+			Name:  opts.Name,
+			Value: seeded.ID(),
+		})
+		rec := httptest.NewRecorder()
+
+		Session(store, opts)(next).ServeHTTP(rec, req)
+
+		if loaded == nil {
+			t.Fatal("want loaded: non-nil; got: nil")
+		}
+		if want, got := seeded.ID(), loaded.ID(); want == got {
+			t.Errorf("want loaded.ID(): != %q; got: %q", want, got)
+		}
+		if loaded.IsAuthenticated() {
+			t.Error("want loaded.IsAuthenticated(): false; got: true")
+		}
+	})
+
+	t.Run("removes an authenticated session at the end of its absolute TTL from the store", func(t *testing.T) {
+		store := newFakeStore(t)
+		seeded := session.New()
+		seeded.SetUser(session.User{Email: "teacher@example.com"})
+		if err := session.Commit(t.Context(), store.Store, seeded, time.Hour); err != nil {
+			t.Fatalf("session.Commit: %v", err)
+		}
+
+		opts := SessionOptions{
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
+		}
+		deadline := seeded.AuthenticatedAt().Add(opts.AuthenticatedAbsoluteTTL)
+		opts.now = func() time.Time { return deadline }
+
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
+
+		ctx := WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+
+		req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+		req.AddCookie(&http.Cookie{
+			Name:  opts.Name,
+			Value: seeded.ID(),
+		})
+		rec := httptest.NewRecorder()
+
+		Session(store, opts)(next).ServeHTTP(rec, req)
+
+		data, err := store.Store.Get(t.Context(), seeded.ID())
+		if err != nil {
+			t.Fatalf("memstore.Store.Get: %v", err)
+		}
+		if data != nil {
+			t.Error("want data: nil; got: non-nil")
+		}
+	})
+
+	t.Run("logs an error when an authenticated session at the end of its absolute TTL cannot be removed", func(t *testing.T) {
+		store := newFakeStore(t)
+		seeded := session.New()
+		seeded.SetUser(session.User{Email: "teacher@example.com"})
+		if err := session.Commit(t.Context(), store.Store, seeded, time.Hour); err != nil {
+			t.Fatalf("session.Commit: %v", err)
+		}
+		store.deleteErr = errors.New("store unavailable")
+
+		opts := SessionOptions{
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
+		}
+		deadline := seeded.AuthenticatedAt().Add(opts.AuthenticatedAbsoluteTTL)
+		opts.now = func() time.Time { return deadline }
+
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
+
+		var logs bytes.Buffer
+		logger := slog.New(slog.NewJSONHandler(&logs, nil))
+		ctx := WithLogger(t.Context(), logger)
+
+		req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+		req.AddCookie(&http.Cookie{
+			Name:  opts.Name,
+			Value: seeded.ID(),
+		})
+		rec := httptest.NewRecorder()
+
+		Session(store, opts)(next).ServeHTTP(rec, req)
+
+		records := decodeLogRecords[sessionLogRecord](t, &logs)
+		if want, got := 1, len(records); want != got {
+			t.Fatalf("want len(records): %d; got: %d", want, got)
+		}
+		if want, got := slog.LevelError.String(), records[0].Level; want != got {
+			t.Errorf("want records[0].Level: %q; got: %q", want, got)
+		}
+		if want, got := "failed to delete expired session", records[0].Msg; want != got {
+			t.Errorf("want records[0].Msg: %q; got: %q", want, got)
+		}
+		if want, got := "store unavailable", records[0].Err; !strings.Contains(got, want) {
+			t.Errorf("want records[0].Err: containing %q; got: %q", want, got)
+		}
+	})
+
 	t.Run("aborts with a 500 when the store fails to load the session", func(t *testing.T) {
 		store := newFakeStore(t, entry{
 			id:   "id-1",
@@ -333,9 +513,10 @@ func TestSession(t *testing.T) {
 		store.getErr = errors.New("store unavailable")
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var called bool
@@ -377,9 +558,10 @@ func TestSession(t *testing.T) {
 		store.getErr = errors.New("store unavailable")
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
@@ -419,9 +601,10 @@ func TestSession(t *testing.T) {
 		})
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var called bool
@@ -472,9 +655,10 @@ func TestSession(t *testing.T) {
 		store := newFakeStore(t)
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var loaded *session.Session
@@ -509,13 +693,14 @@ func TestSession(t *testing.T) {
 		}
 	})
 
-	t.Run("sets the session to expire after the authenticated TTL when a user is attached", func(t *testing.T) {
+	t.Run("sets the session to expire after the authenticated idle TTL when a user is attached", func(t *testing.T) {
 		store := newFakeStore(t)
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var loaded *session.Session
@@ -543,7 +728,7 @@ func TestSession(t *testing.T) {
 		if !ok {
 			t.Fatal("want store.ttls[loaded.ID()] ok: true; got: false")
 		}
-		if want := opts.AuthenticatedTTL; want != ttl {
+		if want := opts.AuthenticatedIdleTTL; want != ttl {
 			t.Errorf("want ttl: %v; got: %v", want, ttl)
 		}
 		cookies := rec.Result().Cookies()
@@ -555,13 +740,110 @@ func TestSession(t *testing.T) {
 		}
 	})
 
+	t.Run("sets the session to expire at the end of its absolute TTL when that comes before the authenticated idle TTL", func(t *testing.T) {
+		store := newFakeStore(t)
+		seeded := session.New()
+		seeded.SetUser(session.User{Email: "teacher@example.com"})
+		if err := session.Commit(t.Context(), store.Store, seeded, time.Hour); err != nil {
+			t.Fatalf("session.Commit: %v", err)
+		}
+
+		opts := SessionOptions{
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
+		}
+		deadline := seeded.AuthenticatedAt().Add(opts.AuthenticatedAbsoluteTTL)
+		opts.now = func() time.Time { return deadline.Add(-2 * time.Hour) }
+
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte("ok"))
+		})
+
+		ctx := WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+
+		req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+		req.AddCookie(&http.Cookie{
+			Name:  opts.Name,
+			Value: seeded.ID(),
+		})
+		rec := httptest.NewRecorder()
+
+		Session(store, opts)(next).ServeHTTP(rec, req)
+
+		ttl, ok := store.ttls[seeded.ID()]
+		if !ok {
+			t.Fatal("want store.ttls[seeded.ID()] ok: true; got: false")
+		}
+		if want := 2 * time.Hour; want != ttl {
+			t.Errorf("want ttl: %v; got: %v", want, ttl)
+		}
+		cookies := rec.Result().Cookies()
+		if len(cookies) == 0 {
+			t.Fatal("want cookies: non-empty; got: empty")
+		}
+		if want, got := 7200, cookies[0].MaxAge; want != got {
+			t.Errorf("want cookies[0].MaxAge: %d; got: %d", want, got)
+		}
+	})
+
+	t.Run("sets the session to expire after a second when less than a second of its absolute TTL is left", func(t *testing.T) {
+		store := newFakeStore(t)
+		seeded := session.New()
+		seeded.SetUser(session.User{Email: "teacher@example.com"})
+		if err := session.Commit(t.Context(), store.Store, seeded, time.Hour); err != nil {
+			t.Fatalf("session.Commit: %v", err)
+		}
+
+		opts := SessionOptions{
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
+		}
+		deadline := seeded.AuthenticatedAt().Add(opts.AuthenticatedAbsoluteTTL)
+		opts.now = func() time.Time { return deadline.Add(-500 * time.Millisecond) }
+
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte("ok"))
+		})
+
+		ctx := WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+
+		req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+		req.AddCookie(&http.Cookie{
+			Name:  opts.Name,
+			Value: seeded.ID(),
+		})
+		rec := httptest.NewRecorder()
+
+		Session(store, opts)(next).ServeHTTP(rec, req)
+
+		ttl, ok := store.ttls[seeded.ID()]
+		if !ok {
+			t.Fatal("want store.ttls[seeded.ID()] ok: true; got: false")
+		}
+		if want := time.Second; want != ttl {
+			t.Errorf("want ttl: %v; got: %v", want, ttl)
+		}
+		cookies := rec.Result().Cookies()
+		if len(cookies) == 0 {
+			t.Fatal("want cookies: non-empty; got: empty")
+		}
+		if want, got := 1, cookies[0].MaxAge; want != got {
+			t.Errorf("want cookies[0].MaxAge: %d; got: %d", want, got)
+		}
+	})
+
 	t.Run("saves changes made before the handler's first write", func(t *testing.T) {
 		store := newFakeStore(t)
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var loaded *session.Session
@@ -607,9 +889,10 @@ func TestSession(t *testing.T) {
 		store := newFakeStore(t)
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var loaded *session.Session
@@ -652,9 +935,10 @@ func TestSession(t *testing.T) {
 		store := newFakeStore(t)
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var loaded *session.Session
@@ -685,9 +969,10 @@ func TestSession(t *testing.T) {
 		store := newFakeStore(t)
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		ctx := WithLogger(t.Context(), slog.New(slog.DiscardHandler))
@@ -729,9 +1014,10 @@ func TestSession(t *testing.T) {
 		store.writeErr = errors.New("store unavailable")
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -773,9 +1059,10 @@ func TestSession(t *testing.T) {
 		store.writeErr = errors.New("store unavailable")
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -811,9 +1098,10 @@ func TestSession(t *testing.T) {
 		store.writeErr = errors.New("store unavailable")
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
@@ -837,9 +1125,10 @@ func TestSession(t *testing.T) {
 		store := newFakeStore(t)
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var loaded *session.Session
@@ -886,9 +1175,10 @@ func TestSession(t *testing.T) {
 		store := newFakeStore(t)
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var loaded *session.Session
@@ -933,10 +1223,11 @@ func TestSession(t *testing.T) {
 				store := newFakeStore(t)
 
 				opts := SessionOptions{
-					Name:             "sid",
-					DefaultTTL:       time.Hour,
-					AuthenticatedTTL: 24 * time.Hour,
-					Secure:           test.secure,
+					Name:                     "sid",
+					DefaultTTL:               time.Hour,
+					AuthenticatedIdleTTL:     24 * time.Hour,
+					AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
+					Secure:                   test.secure,
 				}
 
 				next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -982,10 +1273,11 @@ func TestSession(t *testing.T) {
 				store := newFakeStore(t)
 
 				opts := SessionOptions{
-					Name:             "sid",
-					DefaultTTL:       time.Hour,
-					AuthenticatedTTL: 24 * time.Hour,
-					Secure:           test.secure,
+					Name:                     "sid",
+					DefaultTTL:               time.Hour,
+					AuthenticatedIdleTTL:     24 * time.Hour,
+					AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
+					Secure:                   test.secure,
 				}
 
 				next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1014,9 +1306,10 @@ func TestSession(t *testing.T) {
 		store := newFakeStore(t)
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1040,9 +1333,10 @@ func TestSession(t *testing.T) {
 		store := newFakeStore(t)
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1093,9 +1387,10 @@ func TestSession(t *testing.T) {
 		}
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var loaded *session.Session
@@ -1157,9 +1452,10 @@ func TestSession(t *testing.T) {
 		}
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1216,9 +1512,10 @@ func TestSession(t *testing.T) {
 		}
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		var loaded *session.Session
@@ -1270,9 +1567,10 @@ func TestSession(t *testing.T) {
 		}
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1321,9 +1619,10 @@ func TestSession(t *testing.T) {
 		}
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1359,9 +1658,10 @@ func TestSession(t *testing.T) {
 		store := newFakeStore(t)
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1407,9 +1707,10 @@ func TestSession(t *testing.T) {
 		}
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		// Deleting the entry mid-request stands in for another request
@@ -1450,9 +1751,10 @@ func TestSession(t *testing.T) {
 		}
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		// Deleting the entry mid-request stands in for another request
@@ -1488,9 +1790,10 @@ func TestSession(t *testing.T) {
 		}
 
 		opts := SessionOptions{
-			Name:             "sid",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 24 * time.Hour,
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
 		}
 
 		// Deleting the entry mid-request stands in for another request
@@ -1870,7 +2173,8 @@ var _ session.Store = (*fakeStore)(nil)
 // fakeStore is a session.Store backed by a memstore.Store. It records the TTL
 // of each Create and Update call. When getErr is set, Get returns it; when
 // writeErr is set, Create and Update return it; when deleteErr is set, Delete
-// returns it. None of them touches the entries when returning an error.
+// returns it for a non-empty ID, since the store contract makes deleting an
+// empty ID a no-op. None of them touches the entries when returning an error.
 type fakeStore struct {
 	*memstore.Store
 
@@ -1930,7 +2234,7 @@ func (s *fakeStore) Update(ctx context.Context, id string, data []byte, ttl time
 }
 
 func (s *fakeStore) Delete(ctx context.Context, id string) error {
-	if s.deleteErr != nil {
+	if s.deleteErr != nil && id != "" {
 		return s.deleteErr
 	}
 

@@ -27,12 +27,20 @@ type SessionOptions struct {
 	// request before it expires. It must be at least one second.
 	DefaultTTL time.Duration
 
-	// AuthenticatedTTL is how long an authenticated session lasts without a
+	// AuthenticatedIdleTTL is how long an authenticated session lasts without a
 	// request before it expires. It must be at least one second.
-	AuthenticatedTTL time.Duration
+	AuthenticatedIdleTTL time.Duration
+
+	// AuthenticatedAbsoluteTTL is how long an authenticated session lasts after
+	// sign-in, however many requests it gets. It must be at least one second.
+	AuthenticatedAbsoluteTTL time.Duration
 
 	// Secure restricts the session cookie to HTTPS.
 	Secure bool
+
+	// now is the time source for measuring a session's absolute lifetime. Nil
+	// means [time.Now].
+	now func() time.Time
 }
 
 // Session is a middleware that gives each request a session, available
@@ -40,8 +48,10 @@ type SessionOptions struct {
 // request is handled.
 //
 // The session is the one identified by the request's session cookie. A new
-// session is created when the cookie is missing, names no stored session, or
-// names one that cannot be decoded.
+// session is created when the cookie is missing, names no stored session,
+// names one that cannot be decoded, or names an authenticated session whose
+// [SessionOptions.AuthenticatedAbsoluteTTL] has run out. The expired session
+// is removed from the store on a best-effort basis.
 //
 // The store is updated just before the response is first written, or after the
 // handler returns if it writes nothing, so changes made to the session after
@@ -52,9 +62,11 @@ type SessionOptions struct {
 //     another request, is not saved, and the session cookie is left as it is,
 //     unless the request changed its ID.
 //   - Any other session is saved to expire after [SessionOptions.DefaultTTL],
-//     or [SessionOptions.AuthenticatedTTL] when a user is attached, and the
-//     session cookie carries its ID for as long. If its ID has changed, the
-//     superseded entry under its previous ID is removed on a best-effort basis.
+//     or when a user is attached, after [SessionOptions.AuthenticatedIdleTTL]
+//     or at the end of its [SessionOptions.AuthenticatedAbsoluteTTL],
+//     whichever comes first, but no sooner than a second from now. The session
+//     cookie carries its ID for as long. If its ID has changed, the superseded
+//     entry under its previous ID is removed on a best-effort basis.
 //
 // The handler's response carries Cache-Control: no-store, replacing any value
 // the handler set.
@@ -68,6 +80,11 @@ func Session(store session.Store, opts SessionOptions) Middleware {
 	name := opts.Name
 	if opts.Secure {
 		name = "__Host-" + name
+	}
+
+	now := opts.now
+	if now == nil {
+		now = time.Now
 	}
 
 	return func(next http.Handler) http.Handler {
@@ -96,6 +113,13 @@ func Session(store session.Store, opts SessionOptions) Middleware {
 				}
 			}
 
+			if sess.IsAuthenticated() && sess.AuthenticatedAt().Add(opts.AuthenticatedAbsoluteTTL).Sub(now()) <= 0 {
+				if err := store.Delete(context.WithoutCancel(r.Context()), sess.ID()); err != nil {
+					logger.Error("failed to delete expired session", "err", err)
+				}
+				sess = session.New()
+			}
+
 			sw := &sessionResponseWriter{
 				ResponseWriter: w,
 				initialHeader:  w.Header().Clone(),
@@ -109,7 +133,10 @@ func Session(store session.Store, opts SessionOptions) Middleware {
 
 					ttl := opts.DefaultTTL
 					if sess.IsAuthenticated() {
-						ttl = opts.AuthenticatedTTL
+						// A sub-second TTL would truncate to Max-Age=0, which net/http omits
+						// rather than expires, shipping a cookie that outlives its store entry.
+						deadline := sess.AuthenticatedAt().Add(opts.AuthenticatedAbsoluteTTL)
+						ttl = max(min(opts.AuthenticatedIdleTTL, deadline.Sub(now())), time.Second)
 					}
 
 					switch err := session.Commit(ctx, store, sess, ttl); {
