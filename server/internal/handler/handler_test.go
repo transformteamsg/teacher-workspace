@@ -19,6 +19,121 @@ import (
 )
 
 func TestHandler_Routes(t *testing.T) {
+	t.Run("sends the user to Edupass on a sign-in request with a valid CSRF token in the form", func(t *testing.T) {
+		cfg := newEdupassConfig()
+		cfg.Session = config.SessionConfig{
+			Name:                     "tw_session",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     time.Hour,
+			AuthenticatedAbsoluteTTL: 24 * time.Hour,
+		}
+		h, err := New(cfg)
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+
+		store := memstore.New()
+		sess := session.New()
+		if err := session.Commit(t.Context(), store, sess, time.Hour); err != nil {
+			t.Fatalf("session.Commit: %v", err)
+		}
+
+		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+		body := url.Values{"csrf_token": {sess.CSRFToken()}}.Encode()
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass", strings.NewReader(body))
+		req.AddCookie(&http.Cookie{Name: "tw_session", Value: sess.ID()})
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		rec := httptest.NewRecorder()
+
+		h.Routes(store).ServeHTTP(rec, req)
+
+		if want, got := http.StatusFound, rec.Code; want != got {
+			t.Errorf("want status: %d; got: %d", want, got)
+		}
+		location, err := rec.Result().Location()
+		if err != nil {
+			t.Fatalf("want err: nil; got: %v", err)
+		}
+		if want, got := cfg.Edupass.AuthURL.Host, location.Host; want != got {
+			t.Errorf("want location.Host: %q; got: %q", want, got)
+		}
+	})
+
+	t.Run("keeps the pending login when /auth/edupass gets", func(t *testing.T) {
+		for _, test := range []struct {
+			name      string
+			method    string
+			fetchSite string
+			status    int
+		}{
+			{
+				name:      "a cross-site GET request",
+				method:    http.MethodGet,
+				fetchSite: "cross-site",
+				status:    http.StatusSeeOther,
+			},
+			{
+				name:      "a POST request without a CSRF token",
+				method:    http.MethodPost,
+				fetchSite: "same-origin",
+				status:    http.StatusForbidden,
+			},
+		} {
+			t.Run(test.name, func(t *testing.T) {
+				cfg := newEdupassConfig()
+				cfg.Session = config.SessionConfig{
+					Name:                     "tw_session",
+					DefaultTTL:               time.Hour,
+					AuthenticatedIdleTTL:     time.Hour,
+					AuthenticatedAbsoluteTTL: 24 * time.Hour,
+				}
+				h, err := New(cfg)
+				if err != nil {
+					t.Fatalf("New: %v", err)
+				}
+
+				store := memstore.New()
+				sess := session.New()
+				sess.Set(sessionKeyEdupassReturnTo, "/posts")
+				sess.Set(sessionKeyEdupassState, "test-state")
+				if err := session.Commit(t.Context(), store, sess, time.Hour); err != nil {
+					t.Fatalf("session.Commit: %v", err)
+				}
+
+				ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+				req := httptest.NewRequestWithContext(ctx, test.method, "/auth/edupass?return_to=%2Fstudents", nil)
+				req.AddCookie(&http.Cookie{Name: "tw_session", Value: sess.ID()})
+				req.Header.Set("Sec-Fetch-Site", test.fetchSite)
+				rec := httptest.NewRecorder()
+
+				h.Routes(store).ServeHTTP(rec, req)
+
+				if want, got := test.status, rec.Code; want != got {
+					t.Errorf("want status: %d; got: %d", want, got)
+				}
+				loaded, err := session.Load(t.Context(), store, sess.ID())
+				if err != nil {
+					t.Fatalf("session.Load: %v", err)
+				}
+				state, ok := loaded.Get[string](sessionKeyEdupassState)
+				if !ok {
+					t.Fatal("want loaded.Get(sessionKeyEdupassState) ok: true; got: false")
+				}
+				if want := "test-state"; want != state {
+					t.Errorf("want state: %q; got: %q", want, state)
+				}
+				returnTo, ok := loaded.Get[string](sessionKeyEdupassReturnTo)
+				if !ok {
+					t.Fatal("want loaded.Get(sessionKeyEdupassReturnTo) ok: true; got: false")
+				}
+				if want := "/posts"; want != returnTo {
+					t.Errorf("want returnTo: %q; got: %q", want, returnTo)
+				}
+			})
+		}
+	})
+
 	t.Run("signs the user out on a sign-out request with a valid CSRF token in the form", func(t *testing.T) {
 		h := &Handler{
 			cfg: &config.Config{
@@ -113,6 +228,10 @@ func TestHandler_Routes(t *testing.T) {
 			name string
 			path string
 		}{
+			{
+				name: "to sign in",
+				path: "/auth/edupass",
+			},
 			{
 				name: "to sign out",
 				path: "/logout",

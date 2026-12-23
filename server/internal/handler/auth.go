@@ -105,10 +105,6 @@ const logReasonMultipleLocations = "multiple_locations"
 // The return_to query parameter is the path the user lands on after logging in.
 // If it is missing or unsafe (see [safeReturnTo]), the user lands on "/".
 //
-// In the development environment, the account query parameter is passed on to
-// Edupass with prompt=login, so the mock Edupass signs the user in as that
-// account. In production it is ignored.
-//
 // It responds with 500 if the request has no session.
 func (h *Handler) authEdupass(w http.ResponseWriter, r *http.Request) {
 	logger := middleware.LoggerFromContext(r.Context()).With("provider", "edupass")
@@ -129,24 +125,10 @@ func (h *Handler) authEdupass(w http.ResponseWriter, r *http.Request) {
 	sess.Set(sessionKeyEdupassNonce, nonce)
 	sess.Set(sessionKeyEdupassCodeVerifier, codeVerifier)
 
-	authOpts := []oauth2.AuthCodeOption{
+	authURL := h.edupassOAuth2Config.AuthCodeURL(state,
 		oauth2.SetAuthURLParam("nonce", nonce),
 		oauth2.S256ChallengeOption(codeVerifier),
-	}
-
-	// account is a mock Edupass parameter. Send it in development only, so a caller
-	// can't pass their own parameter through to the real Edupass.
-	if h.cfg.Env == config.EnvDevelopment {
-		if account := r.URL.Query().Get("account"); account != "" {
-			// prompt=login stops the mock Edupass reusing the account from an earlier sign-in.
-			authOpts = append(authOpts,
-				oauth2.SetAuthURLParam("account", account),
-				oauth2.SetAuthURLParam("prompt", "login"),
-			)
-		}
-	}
-
-	authURL := h.edupassOAuth2Config.AuthCodeURL(state, authOpts...)
+	)
 
 	httputil.Redirect(w, logger, http.StatusFound, authURL)
 }
@@ -171,8 +153,9 @@ func (h *Handler) authEdupass(w http.ResponseWriter, r *http.Request) {
 //   - the ID token's groups claim holds no recognized base role, or more than
 //     one, once base roles at MOE Kindergarten (MK) schools are set aside
 //
-// Either way, it clears the pending login from the session, so a repeated
-// callback fails because there is no pending login.
+// A callback that belongs to the pending login clears it from the session,
+// whether or not the login succeeds, so a repeated callback fails. Any other
+// callback leaves it in place.
 //
 // It responds with 500 if the request has no session.
 func (h *Handler) authEdupassCallback(w http.ResponseWriter, r *http.Request) {
@@ -185,14 +168,14 @@ func (h *Handler) authEdupassCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	returnTo, _ := sess.GetAndDelete[string](sessionKeyEdupassReturnTo)
+	returnTo, _ := sess.Get[string](sessionKeyEdupassReturnTo)
 	if returnTo == "" {
 		returnTo = "/"
 	}
 
-	state, stateOK := sess.GetAndDelete[string](sessionKeyEdupassState)
-	nonce, nonceOK := sess.GetAndDelete[string](sessionKeyEdupassNonce)
-	codeVerifier, codeVerifierOK := sess.GetAndDelete[string](sessionKeyEdupassCodeVerifier)
+	state, stateOK := sess.Get[string](sessionKeyEdupassState)
+	nonce, nonceOK := sess.Get[string](sessionKeyEdupassNonce)
+	codeVerifier, codeVerifierOK := sess.Get[string](sessionKeyEdupassCodeVerifier)
 
 	if !stateOK || !nonceOK || !codeVerifierOK {
 		logger.Warn(
@@ -212,6 +195,13 @@ func (h *Handler) authEdupassCallback(w http.ResponseWriter, r *http.Request) {
 		httputil.Redirect(w, logger, http.StatusFound, loginFailedURL(returnTo))
 		return
 	}
+
+	// Clear the pending login only once the state matches. Another site can send
+	// the user here with any other state, which must not end their login.
+	sess.Delete(sessionKeyEdupassReturnTo)
+	sess.Delete(sessionKeyEdupassState)
+	sess.Delete(sessionKeyEdupassNonce)
+	sess.Delete(sessionKeyEdupassCodeVerifier)
 
 	if errCode := query.Get("error"); errCode != "" {
 		level := slog.LevelError
