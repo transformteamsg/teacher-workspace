@@ -24,8 +24,8 @@ import (
 // none. Without Sec-Fetch-Site, it is same-origin when its Origin header is
 // missing or names the request's host.
 //
-// A refused request leaves the client's session and session cookie as they are,
-// so changes reject makes to the session are lost.
+// Rejecting a request does not change the client's session or session cookie.
+// Any changes reject makes to the session are not saved.
 //
 // The middleware must run inside [Session]. A request that needs a token but has
 // no session gets a 500.
@@ -51,8 +51,8 @@ func CSRF(reject http.HandlerFunc) Middleware {
 
 			if err := origin.Check(r); err != nil {
 				logger.Warn("rejected cross-origin request", "err", err)
-				// A browser leaves the session cookie off a cross-site POST, so sess is
-				// new, and its cookie would replace the one the browser still holds.
+				// A cross-site POST must not sign the user out. It arrives without the
+				// session cookie, so saving its new session would replace that cookie.
 				sess.Discard()
 				reject(w, r)
 				return
