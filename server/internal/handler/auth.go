@@ -420,39 +420,6 @@ func redirectToLogin(w http.ResponseWriter, r *http.Request) {
 	httputil.Redirect(w, logger, http.StatusSeeOther, loginURL(r.URL.RequestURI(), ""))
 }
 
-// render401 writes a 401 JSON error response.
-func render401(w http.ResponseWriter, r *http.Request) {
-	logger := middleware.LoggerFromContext(r.Context())
-	httputil.RenderJSON(w, logger, http.StatusUnauthorized, &httputil.ErrorResponse{
-		Message: http.StatusText(http.StatusUnauthorized),
-	})
-}
-
-// render422 writes a 422 error response for a request without a valid CSRF
-// token. The response is plain text if the request accepts HTML, as one the
-// browser shows as a page does, and JSON otherwise. The JSON message tells it
-// apart from a 422 sent by a remote backend.
-func render422(w http.ResponseWriter, r *http.Request) {
-	logger := middleware.LoggerFromContext(r.Context())
-
-	if strings.Contains(r.Header.Get("Accept"), httputil.MIMETextHTML) {
-		httputil.RenderPlain(w, logger, http.StatusUnprocessableEntity)
-		return
-	}
-
-	httputil.RenderJSON(w, logger, http.StatusUnprocessableEntity, &httputil.ErrorResponse{
-		Message: "Invalid CSRF token",
-	})
-}
-
-// render404 writes a 404 JSON error response.
-func render404(w http.ResponseWriter, r *http.Request) {
-	logger := middleware.LoggerFromContext(r.Context())
-	httputil.RenderJSON(w, logger, http.StatusNotFound, &httputil.ErrorResponse{
-		Message: http.StatusText(http.StatusNotFound),
-	})
-}
-
 // safeReturnTo returns candidate if it is safe to redirect to, and fallback
 // otherwise. A safe candidate is at most 1024 bytes long, and a redirect to it
 // lands on exactly that path on this site.

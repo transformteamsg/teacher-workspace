@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -194,6 +195,39 @@ func (h *Handler) renderIndexTemplate(w http.ResponseWriter, r *http.Request, st
 	}
 
 	httputil.RenderHTML(w, logger, http.StatusOK, buf.Bytes())
+}
+
+// render401 writes a 401 JSON error response.
+func render401(w http.ResponseWriter, r *http.Request) {
+	logger := middleware.LoggerFromContext(r.Context())
+	httputil.RenderJSON(w, logger, http.StatusUnauthorized, &httputil.ErrorResponse{
+		Message: http.StatusText(http.StatusUnauthorized),
+	})
+}
+
+// render404 writes a 404 JSON error response.
+func render404(w http.ResponseWriter, r *http.Request) {
+	logger := middleware.LoggerFromContext(r.Context())
+	httputil.RenderJSON(w, logger, http.StatusNotFound, &httputil.ErrorResponse{
+		Message: http.StatusText(http.StatusNotFound),
+	})
+}
+
+// render422 writes a 422 error response for a request without a valid CSRF
+// token. The response is plain text if the request accepts HTML, as one the
+// browser shows as a page does, and JSON otherwise. The JSON message tells it
+// apart from a 422 sent by a remote backend.
+func render422(w http.ResponseWriter, r *http.Request) {
+	logger := middleware.LoggerFromContext(r.Context())
+
+	if strings.Contains(r.Header.Get("Accept"), httputil.MIMETextHTML) {
+		httputil.RenderPlain(w, logger, http.StatusUnprocessableEntity)
+		return
+	}
+
+	httputil.RenderJSON(w, logger, http.StatusUnprocessableEntity, &httputil.ErrorResponse{
+		Message: "Invalid CSRF token",
+	})
 }
 
 var errDevServerResourceNotFound = errors.New("resource not found")
