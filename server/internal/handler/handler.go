@@ -96,9 +96,9 @@ func New(cfg *config.Config) (*Handler, error) {
 // Routes returns the application's routes, keeping sessions in store.
 //
 // Static assets, the login page, the Edupass login routes, and the logout route
-// are open to anyone. Every other route requires a logged-in user. Outside
-// /api/, a user who is not logged in is redirected to the login page, carrying
-// the requested URL to return to.
+// are open to anyone. Every other route requires a logged-in user. A user who is
+// not logged in gets a 401 under /api/, and is otherwise redirected to the login
+// page, carrying the requested URL to return to.
 //
 // Every route except the static assets, open or not, is protected by
 // [middleware.CSRF]. A request it rejects is never checked for a logged-in user,
