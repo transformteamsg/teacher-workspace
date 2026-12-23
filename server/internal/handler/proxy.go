@@ -80,7 +80,7 @@ func (h *Handler) proxy() http.Handler {
 		name, _, found := strings.Cut(strings.TrimPrefix(r.URL.Path, "/api/"), "/")
 		b, ok := remoteBackends[name]
 		if !found || !ok {
-			renderNotFound(w, r)
+			render404(w, r)
 			return
 		}
 
@@ -116,7 +116,7 @@ func (h *Handler) proxy() http.Handler {
 				"edupass_id", u.ID,
 				"school_code", u.SchoolCode,
 			)
-			renderNotFound(w, r)
+			render404(w, r)
 			return
 		}
 

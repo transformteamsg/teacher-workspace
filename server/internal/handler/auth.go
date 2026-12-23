@@ -445,8 +445,8 @@ func render422(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// renderNotFound writes a 404 JSON error response.
-func renderNotFound(w http.ResponseWriter, r *http.Request) {
+// render404 writes a 404 JSON error response.
+func render404(w http.ResponseWriter, r *http.Request) {
 	logger := middleware.LoggerFromContext(r.Context())
 	httputil.RenderJSON(w, logger, http.StatusNotFound, &httputil.ErrorResponse{
 		Message: http.StatusText(http.StatusNotFound),
