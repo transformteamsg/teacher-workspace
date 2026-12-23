@@ -665,6 +665,77 @@ func TestHandler_authEdupassCallback(t *testing.T) {
 		}
 	})
 
+	t.Run("keeps the pending login on a callback that does not belong to it", func(t *testing.T) {
+		h, err := New(newEdupassConfig())
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+
+		sess := session.New()
+		sess.Set(sessionKeyEdupassReturnTo, "/posts")
+		sess.Set(sessionKeyEdupassState, "test-state")
+		sess.Set(sessionKeyEdupassNonce, "test-nonce")
+		sess.Set(sessionKeyEdupassCodeVerifier, "test-verifier")
+		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+		ctx = middleware.WithSession(ctx, sess)
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass/callback?code=test-code&state=other-state", nil)
+		rec := httptest.NewRecorder()
+
+		h.authEdupassCallback(rec, req)
+
+		if want, got := "/login?error=oauth2_callback_failed&return_to=%2Fposts", rec.Header().Get("Location"); want != got {
+			t.Fatalf("want Location: %q; got: %q", want, got)
+		}
+		for key, want := range map[string]string{
+			sessionKeyEdupassReturnTo:     "/posts",
+			sessionKeyEdupassState:        "test-state",
+			sessionKeyEdupassNonce:        "test-nonce",
+			sessionKeyEdupassCodeVerifier: "test-verifier",
+		} {
+			got, ok := sess.Get[string](key)
+			if !ok {
+				t.Errorf("want sess.Get(%q) ok: true; got: false", key)
+				continue
+			}
+			if want != got {
+				t.Errorf("want sess.Get(%q): %q; got: %q", key, want, got)
+			}
+		}
+	})
+
+	t.Run("clears the pending login on a callback that belongs to it", func(t *testing.T) {
+		h, err := New(newEdupassConfig())
+		if err != nil {
+			t.Fatalf("New: %v", err)
+		}
+
+		sess := session.New()
+		sess.Set(sessionKeyEdupassReturnTo, "/posts")
+		sess.Set(sessionKeyEdupassState, "test-state")
+		sess.Set(sessionKeyEdupassNonce, "test-nonce")
+		sess.Set(sessionKeyEdupassCodeVerifier, "test-verifier")
+		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+		ctx = middleware.WithSession(ctx, sess)
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass/callback?error=access_denied&state=test-state", nil)
+		rec := httptest.NewRecorder()
+
+		h.authEdupassCallback(rec, req)
+
+		if want, got := "/login?error=oauth2_callback_failed&return_to=%2Fposts", rec.Header().Get("Location"); want != got {
+			t.Fatalf("want Location: %q; got: %q", want, got)
+		}
+		for _, key := range []string{
+			sessionKeyEdupassReturnTo,
+			sessionKeyEdupassState,
+			sessionKeyEdupassNonce,
+			sessionKeyEdupassCodeVerifier,
+		} {
+			if _, ok := sess.Get[string](key); ok {
+				t.Errorf("want sess.Get(%q) ok: false; got: true", key)
+			}
+		}
+	})
+
 	t.Run("sends the code and code verifier", func(t *testing.T) {
 		var tokenPostForm url.Values
 		edupass := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
