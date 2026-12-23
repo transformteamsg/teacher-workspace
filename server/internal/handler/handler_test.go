@@ -293,7 +293,7 @@ func TestRender422(t *testing.T) {
 				if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 					t.Fatalf("json.Unmarshal: %v", err)
 				}
-				if want, got := "Invalid CSRF token", body.Message; want != got {
+				if want, got := http.StatusText(http.StatusUnprocessableEntity), body.Message; want != got {
 					t.Errorf("want body.Message: %q; got: %q", want, got)
 				}
 			})

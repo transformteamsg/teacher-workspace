@@ -213,10 +213,8 @@ func render404(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// render422 writes a 422 error response for a request without a valid CSRF
-// token. The response is plain text if the request accepts HTML, as one the
-// browser shows as a page does, and JSON otherwise. The JSON message tells it
-// apart from a 422 sent by a remote backend.
+// render422 writes a 422 error response: plain text if the request accepts HTML,
+// as one the browser shows as a page does, and JSON otherwise.
 func render422(w http.ResponseWriter, r *http.Request) {
 	logger := middleware.LoggerFromContext(r.Context())
 
@@ -226,7 +224,7 @@ func render422(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httputil.RenderJSON(w, logger, http.StatusUnprocessableEntity, &httputil.ErrorResponse{
-		Message: "Invalid CSRF token",
+		Message: http.StatusText(http.StatusUnprocessableEntity),
 	})
 }
 
