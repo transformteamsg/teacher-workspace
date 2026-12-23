@@ -63,7 +63,9 @@ export function ProfileMenu() {
       {/* A form post rather than fetch, so the browser follows the redirect to
           sign-in. It sits outside the menu, whose content is portalled out of
           any enclosing form. */}
-      <form ref={signOutFormRef} method="post" action="/logout" hidden />
+      <form ref={signOutFormRef} method="post" action="/logout" hidden>
+        <input type="hidden" name="csrf_token" value={preloadedState.csrfToken} />
+      </form>
 
       <DropdownMenu>
         <DropdownMenuTrigger

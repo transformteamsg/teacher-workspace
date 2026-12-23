@@ -98,6 +98,7 @@ func New(cfg *config.Config) (*Handler, error) {
 //   - static assets
 //   - the login page
 //   - the Edupass login routes
+//   - the logout route
 //
 // Every other route requires a logged-in user. A request from a user who is
 // not logged in:
@@ -105,9 +106,10 @@ func New(cfg *config.Config) (*Handler, error) {
 //   - is otherwise redirected to the login page, carrying the requested URL to
 //     return to
 //
-// A request under /api/ with a method other than GET, HEAD, or OPTIONS gets a
-// 403 unless it is same-origin and carries a CSRF token for the session, as
-// described in [middleware.CSRF].
+// Before any of that, a request to a route other than the static assets, with a
+// method other than GET, HEAD, or OPTIONS, gets a 422 unless it is same-origin
+// and carries a CSRF token for the session, as described in [middleware.CSRF].
+// This includes a request from a page whose session has since ended.
 func (h *Handler) Routes(store session.Store) http.Handler {
 	sessionOpts := middleware.SessionOptions{
 		Name:                     h.cfg.Session.Name,
@@ -122,18 +124,21 @@ func (h *Handler) Routes(store session.Store) http.Handler {
 	app.Handle("POST /logout", h.logout())
 	app.HandleFunc("GET /auth/edupass", h.authEdupass)
 	app.HandleFunc("GET /auth/edupass/callback", h.authEdupassCallback)
-	app.Handle("/api/", middleware.Chain(
-		h.proxy(),
-		middleware.RequireAuth(renderUnauthorized),
-		middleware.CSRF(renderForbidden),
-	))
+	app.Handle("/api/", middleware.RequireAuth(renderUnauthorized)(h.proxy()))
 	app.Handle("/", middleware.RequireAuth(redirectToLogin)(h.index()))
 
 	mux := http.NewServeMux()
 	// Static assets skip the session middleware, so their responses stay
 	// cacheable and each asset request doesn't load a session from the store.
 	mux.HandleFunc("/static/", h.static)
-	mux.Handle("/", middleware.Session(store, sessionOpts)(app))
+	// CSRF comes before the routes' sign-in checks: a cross-site POST arrives
+	// without the session cookie, and a 401 or a redirect to the login page would
+	// replace the cookie the browser still holds.
+	mux.Handle("/", middleware.Chain(
+		app,
+		middleware.Session(store, sessionOpts),
+		middleware.CSRF(renderInvalidCSRFToken),
+	))
 
 	return mux
 }

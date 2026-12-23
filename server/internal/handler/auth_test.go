@@ -2782,16 +2782,16 @@ func TestRenderUnauthorized(t *testing.T) {
 	})
 }
 
-func TestRenderForbidden(t *testing.T) {
-	t.Run("writes a 403 JSON error response", func(t *testing.T) {
+func TestRenderInvalidCSRFToken(t *testing.T) {
+	t.Run("writes a 422 JSON error response under /api/", func(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 
 		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/posts/hello", nil)
 		rec := httptest.NewRecorder()
 
-		renderForbidden(rec, req)
+		renderInvalidCSRFToken(rec, req)
 
-		if want, got := http.StatusForbidden, rec.Code; want != got {
+		if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
 			t.Errorf("want status: %d; got: %d", want, got)
 		}
 		if want, got := httputil.MIMEApplicationJSONCharsetUTF8, rec.Header().Get("Content-Type"); want != got {
@@ -2804,8 +2804,27 @@ func TestRenderForbidden(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 			t.Fatalf("json.Unmarshal: %v", err)
 		}
-		if want, got := http.StatusText(http.StatusForbidden), body.Message; want != got {
+		if want, got := "Invalid CSRF token", body.Message; want != got {
 			t.Errorf("want body.Message: %q; got: %q", want, got)
+		}
+	})
+
+	t.Run("writes a 422 plain text response outside /api/", func(t *testing.T) {
+		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/logout", nil)
+		rec := httptest.NewRecorder()
+
+		renderInvalidCSRFToken(rec, req)
+
+		if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
+			t.Errorf("want status: %d; got: %d", want, got)
+		}
+		if want, got := httputil.MIMETextPlainCharsetUTF8, rec.Header().Get("Content-Type"); want != got {
+			t.Errorf("want Content-Type: %q; got: %q", want, got)
+		}
+		if want, got := http.StatusText(http.StatusUnprocessableEntity), rec.Body.String(); want != got {
+			t.Errorf("want rec.Body.String(): %q; got: %q", want, got)
 		}
 	})
 }

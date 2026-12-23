@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -16,7 +17,52 @@ import (
 )
 
 func TestHandler_Routes(t *testing.T) {
-	t.Run("signs the user out on a sign-out request without a CSRF token", func(t *testing.T) {
+	t.Run("signs the user out on a sign-out request with a valid CSRF token in the form", func(t *testing.T) {
+		h := &Handler{
+			cfg: &config.Config{
+				Session: config.SessionConfig{
+					Name:                     "tw_session",
+					DefaultTTL:               time.Hour,
+					AuthenticatedIdleTTL:     time.Hour,
+					AuthenticatedAbsoluteTTL: 24 * time.Hour,
+				},
+				Edupass: config.EdupassConfig{
+					EndSessionURL:         &url.URL{Scheme: "https", Host: "edupass.example.com", Path: "/oauth2/logout"},
+					PostLogoutRedirectURL: &url.URL{Scheme: "https", Host: "tw.example.com", Path: "/login"},
+				},
+			},
+		}
+
+		store := memstore.New()
+		sess := session.New()
+		sess.SetUser(session.User{Email: "teacher@example.com"})
+		if err := session.Commit(t.Context(), store, sess, time.Hour); err != nil {
+			t.Fatalf("session.Commit: %v", err)
+		}
+
+		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+		body := url.Values{"csrf_token": {sess.CSRFToken()}}.Encode()
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/logout", strings.NewReader(body))
+		req.AddCookie(&http.Cookie{Name: "tw_session", Value: sess.ID()})
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		rec := httptest.NewRecorder()
+
+		h.Routes(store).ServeHTTP(rec, req)
+
+		if want, got := http.StatusSeeOther, rec.Code; want != got {
+			t.Errorf("want status: %d; got: %d", want, got)
+		}
+		loaded, err := session.Load(t.Context(), store, sess.ID())
+		if err != nil {
+			t.Fatalf("session.Load: %v", err)
+		}
+		if loaded.IsAuthenticated() {
+			t.Error("want loaded.IsAuthenticated(): false; got: true")
+		}
+	})
+
+	t.Run("keeps the user signed in on a sign-out request without a CSRF token", func(t *testing.T) {
 		h := &Handler{
 			cfg: &config.Config{
 				Session: config.SessionConfig{
@@ -42,19 +88,77 @@ func TestHandler_Routes(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/logout", nil)
 		req.AddCookie(&http.Cookie{Name: "tw_session", Value: sess.ID()})
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
 		rec := httptest.NewRecorder()
 
 		h.Routes(store).ServeHTTP(rec, req)
 
-		if want, got := http.StatusSeeOther, rec.Code; want != got {
+		if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
 			t.Errorf("want status: %d; got: %d", want, got)
 		}
 		loaded, err := session.Load(t.Context(), store, sess.ID())
 		if err != nil {
 			t.Fatalf("session.Load: %v", err)
 		}
-		if loaded.IsAuthenticated() {
-			t.Error("want loaded.IsAuthenticated(): false; got: true")
+		if !loaded.IsAuthenticated() {
+			t.Error("want loaded.IsAuthenticated(): true; got: false")
+		}
+	})
+
+	t.Run("leaves the browser's session cookie alone on a cross-site POST request", func(t *testing.T) {
+		for _, test := range []struct {
+			name string
+			path string
+		}{
+			{
+				name: "to sign out",
+				path: "/logout",
+			},
+			{
+				name: "to a page",
+				path: "/",
+			},
+			{
+				name: "under /api/",
+				path: "/api/posts/hello",
+			},
+		} {
+			t.Run(test.name, func(t *testing.T) {
+				h := &Handler{
+					cfg: &config.Config{
+						Session: config.SessionConfig{
+							Name:                     "tw_session",
+							DefaultTTL:               time.Hour,
+							AuthenticatedIdleTTL:     time.Hour,
+							AuthenticatedAbsoluteTTL: 24 * time.Hour,
+						},
+						Edupass: config.EdupassConfig{
+							EndSessionURL:         &url.URL{Scheme: "https", Host: "edupass.example.com", Path: "/oauth2/logout"},
+							PostLogoutRedirectURL: &url.URL{Scheme: "https", Host: "tw.example.com", Path: "/login"},
+						},
+					},
+				}
+
+				store := memstore.New()
+
+				// The request has no session cookie: it is SameSite=Lax, so the browser
+				// leaves it off a cross-site POST but still holds it.
+				ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+				req := httptest.NewRequestWithContext(ctx, http.MethodPost, test.path, nil)
+				req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+				req.Header.Set("Sec-Fetch-Site", "cross-site")
+				rec := httptest.NewRecorder()
+
+				h.Routes(store).ServeHTTP(rec, req)
+
+				if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
+					t.Errorf("want status: %d; got: %d", want, got)
+				}
+				if got := rec.Result().Header.Values("Set-Cookie"); len(got) != 0 {
+					t.Errorf("want Set-Cookie: empty; got: %q", got)
+				}
+			})
 		}
 	})
 
@@ -109,7 +213,7 @@ func TestHandler_Routes(t *testing.T) {
 
 		h.Routes(store).ServeHTTP(rec, req)
 
-		if want, got := http.StatusForbidden, rec.Code; want != got {
+		if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
 			t.Errorf("want status: %d; got: %d", want, got)
 		}
 		if reached.Load() {

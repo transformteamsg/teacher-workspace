@@ -52,8 +52,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 // logout returns the handler that destroys the session, logging out its user
 // if it has one, and redirects to the Edupass end-session endpoint, which ends
 // the Edupass session and returns the user to the login page. It redirects
-// whether or not the session has a user, so a user whose Teacher Workspace
-// session has already ended still ends their Edupass session.
+// whether or not the session has a user.
 //
 // The handler responds with 500 if the request has no session.
 func (h *Handler) logout() http.Handler {
@@ -429,11 +428,19 @@ func renderUnauthorized(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// renderForbidden writes a 403 JSON error response.
-func renderForbidden(w http.ResponseWriter, r *http.Request) {
+// renderInvalidCSRFToken writes a 422 error response: JSON under /api/, whose
+// message tells it apart from a 422 sent by a remote backend, and plain text
+// elsewhere.
+func renderInvalidCSRFToken(w http.ResponseWriter, r *http.Request) {
 	logger := middleware.LoggerFromContext(r.Context())
-	httputil.RenderJSON(w, logger, http.StatusForbidden, &httputil.ErrorResponse{
-		Message: http.StatusText(http.StatusForbidden),
+
+	if !strings.HasPrefix(r.URL.Path, "/api/") {
+		httputil.RenderPlain(w, logger, http.StatusUnprocessableEntity)
+		return
+	}
+
+	httputil.RenderJSON(w, logger, http.StatusUnprocessableEntity, &httputil.ErrorResponse{
+		Message: "Invalid CSRF token",
 	})
 }
 
