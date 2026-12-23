@@ -37,6 +37,7 @@ type Session struct {
 	user            *User
 	authenticatedAt time.Time
 	destroyed       bool
+	discarded       bool
 	data            map[string]any
 
 	// storedID is the ID the session was last loaded or committed under, or
@@ -111,6 +112,7 @@ func Load(ctx context.Context, store Store, id string) (*Session, error) {
 }
 
 // Commit updates store to match sess:
+//   - A discarded session is left as store has it, even if it is also destroyed.
 //   - A destroyed session is removed.
 //   - Any other session is written under its ID, to expire after ttl. If its
 //     ID has changed since it was loaded or last committed, the superseded
@@ -128,6 +130,9 @@ func Load(ctx context.Context, store Store, id string) (*Session, error) {
 //     encoded as JSON or sess's ID is taken by another session.
 //   - The error from store if any other store call fails.
 func Commit(ctx context.Context, store Store, sess *Session, ttl time.Duration) error {
+	if sess.discarded {
+		return nil
+	}
 	if sess.destroyed {
 		return store.Delete(ctx, sess.storedID)
 	}
@@ -275,4 +280,16 @@ func (s *Session) Destroy() {
 // IsDestroyed reports whether [Session.Destroy] has been called.
 func (s *Session) IsDestroyed() bool {
 	return s.destroyed
+}
+
+// Discard makes [Commit] leave the store as it is, dropping every change made to
+// the session since it was loaded or last committed. Unlike [Session.Destroy],
+// it does not end a session that is already stored.
+func (s *Session) Discard() {
+	s.discarded = true
+}
+
+// IsDiscarded reports whether [Session.Discard] has been called.
+func (s *Session) IsDiscarded() bool {
+	return s.discarded
 }

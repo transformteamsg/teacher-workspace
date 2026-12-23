@@ -571,6 +571,87 @@ func TestCommit(t *testing.T) {
 		}
 	})
 
+	t.Run("leaves the stored entry as it is when the session is discarded", func(t *testing.T) {
+		store := newFakeStore(t)
+		committed := New()
+		committed.Set("key", "old")
+		if err := Commit(t.Context(), store, committed, time.Hour); err != nil {
+			t.Fatalf("Commit: %v", err)
+		}
+		loaded, err := Load(t.Context(), store, committed.ID())
+		if err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		loaded.Set("key", "new")
+		loaded.Discard()
+
+		err = Commit(t.Context(), store, loaded, 2*time.Hour)
+
+		if err != nil {
+			t.Fatalf("want err: nil; got: %v", err)
+		}
+		reloaded, err := Load(t.Context(), store, committed.ID())
+		if err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		val, ok := reloaded.Get[string]("key")
+		if !ok {
+			t.Fatal("want reloaded.Get[string](\"key\") ok: true; got: false")
+		}
+		if want := "old"; want != val {
+			t.Errorf("want val: %q; got: %q", want, val)
+		}
+		if want, got := time.Hour, store.ttls[committed.ID()]; want != got {
+			t.Errorf("want store.ttls[committed.ID()]: %v; got: %v", want, got)
+		}
+	})
+
+	t.Run("leaves the stored entry as it is when the session is both destroyed and discarded", func(t *testing.T) {
+		store := newFakeStore(t)
+		committed := New()
+		if err := Commit(t.Context(), store, committed, time.Hour); err != nil {
+			t.Fatalf("Commit: %v", err)
+		}
+		loaded, err := Load(t.Context(), store, committed.ID())
+		if err != nil {
+			t.Fatalf("Load: %v", err)
+		}
+		loaded.Destroy()
+		loaded.Discard()
+
+		err = Commit(t.Context(), store, loaded, time.Hour)
+
+		if err != nil {
+			t.Fatalf("want err: nil; got: %v", err)
+		}
+		entry, err := store.Get(t.Context(), committed.ID())
+		if err != nil {
+			t.Fatalf("store.Get: %v", err)
+		}
+		if entry == nil {
+			t.Error("want entry: non-nil; got: nil")
+		}
+	})
+
+	t.Run("does not write a new session that is discarded", func(t *testing.T) {
+		store := newFakeStore(t)
+		sess := New()
+		sess.Discard()
+
+		err := Commit(t.Context(), store, sess, time.Hour)
+
+		if err != nil {
+			t.Fatalf("want err: nil; got: %v", err)
+		}
+		entry, err := store.Get(t.Context(), sess.ID())
+		if err != nil {
+			t.Fatalf("store.Get: %v", err)
+		}
+		if entry != nil {
+			t.Error("want entry: nil; got: non-nil")
+		}
+	})
+
 	t.Run("removes a destroyed session", func(t *testing.T) {
 		store := newFakeStore(t)
 		committed := New()
@@ -1166,6 +1247,26 @@ func TestSession_IsDestroyed(t *testing.T) {
 
 		if !destroyed {
 			t.Error("want destroyed: true; got: false")
+		}
+	})
+}
+
+func TestSession_IsDiscarded(t *testing.T) {
+	t.Run("reports false before Discard", func(t *testing.T) {
+		sess := New()
+
+		if sess.IsDiscarded() {
+			t.Error("want sess.IsDiscarded(): false; got: true")
+		}
+	})
+
+	t.Run("reports true after Discard", func(t *testing.T) {
+		sess := New()
+
+		sess.Discard()
+
+		if !sess.IsDiscarded() {
+			t.Error("want sess.IsDiscarded(): true; got: false")
 		}
 	})
 }

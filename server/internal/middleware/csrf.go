@@ -30,9 +30,13 @@ import (
 // none. Without Sec-Fetch-Site, it is same-origin when its Origin header is
 // missing or names the request's host.
 //
+// A request that is rejected or gets a 413 has its session discarded. A browser
+// leaves the session cookie off a cross-site POST, so the request gets a new
+// session, whose cookie would replace the one the browser still holds.
+//
 // The middleware must run inside [Session], which attaches the session it
-// reads. If a request that passes the origin check has no session, it responds
-// with 500 and does not serve either handler.
+// reads. If a request with any other method has no session, it responds with 500
+// and does not serve either handler.
 func CSRF(reject http.HandlerFunc) Middleware {
 	origin := http.NewCrossOriginProtection()
 
@@ -46,16 +50,17 @@ func CSRF(reject http.HandlerFunc) Middleware {
 
 			logger := LoggerFromContext(r.Context())
 
-			if err := origin.Check(r); err != nil {
-				logger.Warn("rejected cross-origin request", "err", err)
-				reject(w, r)
-				return
-			}
-
 			sess, ok := SessionFromContext(r.Context())
 			if !ok {
 				logger.Error("no session found in context")
 				httputil.RenderPlain(w, logger, http.StatusInternalServerError)
+				return
+			}
+
+			if err := origin.Check(r); err != nil {
+				logger.Warn("rejected cross-origin request", "err", err)
+				sess.Discard()
+				reject(w, r)
 				return
 			}
 
@@ -67,10 +72,12 @@ func CSRF(reject http.HandlerFunc) Middleware {
 				if err != nil {
 					if tooLarge, ok := errors.AsType[*http.MaxBytesError](err); ok {
 						logger.Warn("rejected request with an oversized form body", "limit", tooLarge.Limit)
+						sess.Discard()
 						httputil.RenderPlain(w, logger, http.StatusRequestEntityTooLarge)
 						return
 					}
 					logger.Warn("rejected request with an unreadable form body", "err", err)
+					sess.Discard()
 					reject(w, r)
 					return
 				}
@@ -78,6 +85,7 @@ func CSRF(reject http.HandlerFunc) Middleware {
 				form, err := url.ParseQuery(string(body))
 				if err != nil {
 					logger.Warn("rejected request with a malformed form body", "err", err)
+					sess.Discard()
 					reject(w, r)
 					return
 				}
@@ -92,6 +100,7 @@ func CSRF(reject http.HandlerFunc) Middleware {
 
 			if !sess.VerifyCSRFToken(token) {
 				logger.Warn("rejected request without a valid CSRF token")
+				sess.Discard()
 				reject(w, r)
 				return
 			}

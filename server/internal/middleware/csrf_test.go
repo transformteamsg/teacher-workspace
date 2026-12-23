@@ -708,6 +708,97 @@ func TestCSRF(t *testing.T) {
 		}
 	})
 
+	t.Run("discards the session of a request", func(t *testing.T) {
+		for _, test := range []struct {
+			name string
+			site string
+			body io.Reader
+		}{
+			{
+				name: "that is cross-origin",
+				site: "cross-site",
+				body: http.NoBody,
+			},
+			{
+				name: "without a valid token",
+				site: "same-origin",
+				body: http.NoBody,
+			},
+			{
+				name: "with a form that cannot be parsed",
+				site: "same-origin",
+				body: strings.NewReader("title=%zz"),
+			},
+			{
+				name: "with a form that cannot be read",
+				site: "same-origin",
+				body: iotest.ErrReader(errors.New("connection reset")),
+			},
+			{
+				name: "with a form over 1 MB",
+				site: "same-origin",
+				body: strings.NewReader(strings.Repeat("a", 1<<20+1)),
+			},
+		} {
+			t.Run(test.name, func(t *testing.T) {
+				sess := session.New()
+
+				next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
+
+				// Session acts on the discard when the response is first written, so
+				// a later one has no effect.
+				rec := &discardRecordingWriter{
+					ResponseRecorder: httptest.NewRecorder(),
+					sess:             sess,
+				}
+				reject := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.WriteHeader(http.StatusForbidden)
+				})
+
+				ctx := WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+				ctx = WithSession(ctx, sess)
+
+				req := httptest.NewRequest(http.MethodPost, "/", test.body).WithContext(ctx)
+				req.Header.Set("Sec-Fetch-Site", test.site)
+				req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+				CSRF(reject)(next).ServeHTTP(rec, req)
+
+				if !rec.discarded {
+					t.Error("want rec.discarded: true; got: false")
+				}
+			})
+		}
+	})
+
+	t.Run("does not discard the session of a request with a valid token", func(t *testing.T) {
+		sess := session.New()
+
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusCreated)
+		})
+		reject := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusForbidden)
+		})
+
+		ctx := WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+		ctx = WithSession(ctx, sess)
+
+		req := httptest.NewRequest(http.MethodPost, "/", nil).WithContext(ctx)
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		req.Header.Set("X-CSRF-Token", sess.CSRFToken())
+		rec := httptest.NewRecorder()
+
+		CSRF(reject)(next).ServeHTTP(rec, req)
+
+		if want, got := http.StatusCreated, rec.Code; want != got {
+			t.Fatalf("want rec.Code: %d; got: %d", want, got)
+		}
+		if sess.IsDiscarded() {
+			t.Error("want sess.IsDiscarded(): false; got: true")
+		}
+	})
+
 	t.Run("logs a warning when it rejects a cross-origin request", func(t *testing.T) {
 		sess := session.New()
 		sess.SetUser(session.User{Email: "teacher@example.com"})
@@ -925,6 +1016,20 @@ func TestCSRF(t *testing.T) {
 			t.Errorf("want records[0].Msg: %q; got: %q", want, got)
 		}
 	})
+}
+
+// discardRecordingWriter is an [httptest.ResponseRecorder] that records whether
+// sess was already discarded when WriteHeader was called.
+type discardRecordingWriter struct {
+	*httptest.ResponseRecorder
+
+	sess      *session.Session
+	discarded bool
+}
+
+func (w *discardRecordingWriter) WriteHeader(status int) {
+	w.discarded = w.sess.IsDiscarded()
+	w.ResponseRecorder.WriteHeader(status)
 }
 
 // csrfLogRecord is one record written by [CSRF].
