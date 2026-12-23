@@ -94,22 +94,14 @@ func New(cfg *config.Config) (*Handler, error) {
 
 // Routes returns the application's routes, keeping sessions in store.
 //
-// These routes are open to anyone:
-//   - static assets
-//   - the login page
-//   - the Edupass login routes
-//   - the logout route
+// Static assets, the login page, the Edupass login routes, and the logout route
+// are open to anyone. Every other route requires a logged-in user. Outside
+// /api/, a user who is not logged in is redirected to the login page, carrying
+// the requested URL to return to.
 //
-// Every other route requires a logged-in user. A request from a user who is
-// not logged in:
-//   - gets a 401 under /api/
-//   - is otherwise redirected to the login page, carrying the requested URL to
-//     return to
-//
-// Before any of that, a request to a route other than the static assets, with a
-// method other than GET, HEAD, or OPTIONS, gets a 422 unless it is same-origin
-// and carries a CSRF token for the session, as described in [middleware.CSRF].
-// This includes a request from a page whose session has since ended.
+// Every route except the static assets, open or not, is protected by
+// [middleware.CSRF]. A request it rejects is never checked for a logged-in user,
+// and leaves the client's session cookie as it is.
 func (h *Handler) Routes(store session.Store) http.Handler {
 	sessionOpts := middleware.SessionOptions{
 		Name:                     h.cfg.Session.Name,
@@ -124,20 +116,17 @@ func (h *Handler) Routes(store session.Store) http.Handler {
 	app.Handle("POST /logout", h.logout())
 	app.HandleFunc("GET /auth/edupass", h.authEdupass)
 	app.HandleFunc("GET /auth/edupass/callback", h.authEdupassCallback)
-	app.Handle("/api/", middleware.RequireAuth(renderUnauthorized)(h.proxy()))
+	app.Handle("/api/", middleware.RequireAuth(render401)(h.proxy()))
 	app.Handle("/", middleware.RequireAuth(redirectToLogin)(h.index()))
 
 	mux := http.NewServeMux()
 	// Static assets skip the session middleware, so their responses stay
 	// cacheable and each asset request doesn't load a session from the store.
 	mux.HandleFunc("/static/", h.static)
-	// CSRF comes before the routes' sign-in checks: a cross-site POST arrives
-	// without the session cookie, and a 401 or a redirect to the login page would
-	// replace the cookie the browser still holds.
 	mux.Handle("/", middleware.Chain(
 		app,
 		middleware.Session(store, sessionOpts),
-		middleware.CSRF(renderInvalidCSRFToken),
+		middleware.CSRF(render422),
 	))
 
 	return mux

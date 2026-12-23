@@ -420,21 +420,22 @@ func redirectToLogin(w http.ResponseWriter, r *http.Request) {
 	httputil.Redirect(w, logger, http.StatusSeeOther, loginURL(r.URL.RequestURI(), ""))
 }
 
-// renderUnauthorized writes a 401 JSON error response.
-func renderUnauthorized(w http.ResponseWriter, r *http.Request) {
+// render401 writes a 401 JSON error response.
+func render401(w http.ResponseWriter, r *http.Request) {
 	logger := middleware.LoggerFromContext(r.Context())
 	httputil.RenderJSON(w, logger, http.StatusUnauthorized, &httputil.ErrorResponse{
 		Message: http.StatusText(http.StatusUnauthorized),
 	})
 }
 
-// renderInvalidCSRFToken writes a 422 error response: JSON under /api/, whose
-// message tells it apart from a 422 sent by a remote backend, and plain text
-// elsewhere.
-func renderInvalidCSRFToken(w http.ResponseWriter, r *http.Request) {
+// render422 writes a 422 error response for a request without a valid CSRF
+// token. The response is plain text if the request accepts HTML, as one the
+// browser shows as a page does, and JSON otherwise. The JSON message tells it
+// apart from a 422 sent by a remote backend.
+func render422(w http.ResponseWriter, r *http.Request) {
 	logger := middleware.LoggerFromContext(r.Context())
 
-	if !strings.HasPrefix(r.URL.Path, "/api/") {
+	if strings.Contains(r.Header.Get("Accept"), httputil.MIMETextHTML) {
 		httputil.RenderPlain(w, logger, http.StatusUnprocessableEntity)
 		return
 	}

@@ -76,6 +76,7 @@ func CSRF(reject http.HandlerFunc) Middleware {
 						httputil.RenderPlain(w, logger, http.StatusRequestEntityTooLarge)
 						return
 					}
+
 					logger.Warn("rejected request with an unreadable form body", "err", err)
 					sess.Discard()
 					reject(w, r)

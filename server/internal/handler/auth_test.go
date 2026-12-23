@@ -2754,14 +2754,14 @@ func TestRedirectToLogin(t *testing.T) {
 	})
 }
 
-func TestRenderUnauthorized(t *testing.T) {
+func TestRender401(t *testing.T) {
 	t.Run("writes a 401 JSON error response", func(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 
 		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/posts/hello", nil)
 		rec := httptest.NewRecorder()
 
-		renderUnauthorized(rec, req)
+		render401(rec, req)
 
 		if want, got := http.StatusUnauthorized, rec.Code; want != got {
 			t.Errorf("want status: %d; got: %d", want, got)
@@ -2782,40 +2782,62 @@ func TestRenderUnauthorized(t *testing.T) {
 	})
 }
 
-func TestRenderInvalidCSRFToken(t *testing.T) {
-	t.Run("writes a 422 JSON error response under /api/", func(t *testing.T) {
-		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+func TestRender422(t *testing.T) {
+	t.Run("writes a 422 JSON error response when the Accept header", func(t *testing.T) {
+		for _, test := range []struct {
+			name   string
+			accept string
+		}{
+			{
+				name:   "names JSON",
+				accept: "application/json, text/plain, */*",
+			},
+			{
+				name:   "accepts any type",
+				accept: "*/*",
+			},
+			{
+				name:   "is empty",
+				accept: "",
+			},
+		} {
+			t.Run(test.name, func(t *testing.T) {
+				ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 
-		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/posts/hello", nil)
-		rec := httptest.NewRecorder()
+				req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/posts/hello", nil)
+				req.Header.Set("Accept", test.accept)
+				rec := httptest.NewRecorder()
 
-		renderInvalidCSRFToken(rec, req)
+				render422(rec, req)
 
-		if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
-			t.Errorf("want status: %d; got: %d", want, got)
-		}
-		if want, got := httputil.MIMEApplicationJSONCharsetUTF8, rec.Header().Get("Content-Type"); want != got {
-			t.Errorf("want Content-Type: %q; got: %q", want, got)
-		}
+				if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
+					t.Errorf("want status: %d; got: %d", want, got)
+				}
+				if want, got := httputil.MIMEApplicationJSONCharsetUTF8, rec.Header().Get("Content-Type"); want != got {
+					t.Errorf("want Content-Type: %q; got: %q", want, got)
+				}
 
-		var body struct {
-			Message string `json:"message"`
-		}
-		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-			t.Fatalf("json.Unmarshal: %v", err)
-		}
-		if want, got := "Invalid CSRF token", body.Message; want != got {
-			t.Errorf("want body.Message: %q; got: %q", want, got)
+				var body struct {
+					Message string `json:"message"`
+				}
+				if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+					t.Fatalf("json.Unmarshal: %v", err)
+				}
+				if want, got := "Invalid CSRF token", body.Message; want != got {
+					t.Errorf("want body.Message: %q; got: %q", want, got)
+				}
+			})
 		}
 	})
 
-	t.Run("writes a 422 plain text response outside /api/", func(t *testing.T) {
+	t.Run("writes a 422 plain text response when the Accept header names HTML", func(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 
 		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/logout", nil)
+		req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 		rec := httptest.NewRecorder()
 
-		renderInvalidCSRFToken(rec, req)
+		render422(rec, req)
 
 		if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
 			t.Errorf("want status: %d; got: %d", want, got)
