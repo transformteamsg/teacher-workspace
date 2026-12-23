@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -94,20 +95,16 @@ func New(cfg *config.Config) (*Handler, error) {
 
 // Routes returns the application's routes, keeping sessions in store.
 //
-// These routes are open to anyone:
-//   - static assets
-//   - the login page
-//   - the Edupass login routes
+// Static assets, the login page, the Edupass login routes, and the logout route
+// are open to anyone. Every other route requires a logged-in user. A user who is
+// not logged in gets a 401 under /api/, and is otherwise redirected to the login
+// page, carrying the requested URL to return to.
 //
-// Every other route requires a logged-in user. A request from a user who is
-// not logged in:
-//   - gets a 401 under /api/
-//   - is otherwise redirected to the login page, carrying the requested URL to
-//     return to
-//
-// A request under /api/ with a method other than GET, HEAD, or OPTIONS gets a
-// 403 unless it is same-origin and carries a CSRF token for the session, as
-// described in [middleware.CSRF].
+// Every route except the static assets, open or not, is protected by
+// [middleware.CSRF]. A request under /api/ must carry its token in the
+// X-CSRF-Token header, and any other request can carry it in the csrf_token form
+// field instead. A request that is rejected is never checked for a logged-in
+// user, and leaves the client's session cookie as it is.
 func (h *Handler) Routes(store session.Store) http.Handler {
 	sessionOpts := middleware.SessionOptions{
 		Name:                     h.cfg.Session.Name,
@@ -122,18 +119,25 @@ func (h *Handler) Routes(store session.Store) http.Handler {
 	app.Handle("POST /logout", h.logout())
 	app.HandleFunc("GET /auth/edupass", h.authEdupass)
 	app.HandleFunc("GET /auth/edupass/callback", h.authEdupassCallback)
-	app.Handle("/api/", middleware.Chain(
-		h.proxy(),
-		middleware.RequireAuth(renderUnauthorized),
-		middleware.CSRF(renderForbidden),
-	))
+	app.Handle("/api/", middleware.RequireAuth(render401)(h.proxy()))
 	app.Handle("/", middleware.RequireAuth(redirectToLogin)(h.index()))
 
 	mux := http.NewServeMux()
 	// Static assets skip the session middleware, so their responses stay
 	// cacheable and each asset request doesn't load a session from the store.
 	mux.HandleFunc("/static/", h.static)
-	mux.Handle("/", middleware.Session(store, sessionOpts)(app))
+	// A form token under /api/ would be forwarded to the remote app backend with
+	// the rest of the body, so only the header is accepted there.
+	mux.Handle("/api/", middleware.Chain(
+		app,
+		middleware.Session(store, sessionOpts),
+		middleware.CSRF(render403, middleware.CSRFOptions{}),
+	))
+	mux.Handle("/", middleware.Chain(
+		app,
+		middleware.Session(store, sessionOpts),
+		middleware.CSRF(render403, middleware.CSRFOptions{FormField: "csrf_token"}),
+	))
 
 	return mux
 }
@@ -200,6 +204,37 @@ func (h *Handler) renderIndexTemplate(w http.ResponseWriter, r *http.Request, st
 	}
 
 	httputil.RenderHTML(w, logger, http.StatusOK, buf.Bytes())
+}
+
+// render401 writes a 401 JSON error response.
+func render401(w http.ResponseWriter, r *http.Request) {
+	logger := middleware.LoggerFromContext(r.Context())
+	httputil.RenderJSON(w, logger, http.StatusUnauthorized, &httputil.ErrorResponse{
+		Message: http.StatusText(http.StatusUnauthorized),
+	})
+}
+
+// render403 writes a 403 error response: plain text if the request accepts HTML,
+// as one the browser shows as a page does, and JSON otherwise.
+func render403(w http.ResponseWriter, r *http.Request) {
+	logger := middleware.LoggerFromContext(r.Context())
+
+	if strings.Contains(r.Header.Get("Accept"), httputil.MIMETextHTML) {
+		httputil.RenderPlain(w, logger, http.StatusForbidden)
+		return
+	}
+
+	httputil.RenderJSON(w, logger, http.StatusForbidden, &httputil.ErrorResponse{
+		Message: http.StatusText(http.StatusForbidden),
+	})
+}
+
+// render404 writes a 404 JSON error response.
+func render404(w http.ResponseWriter, r *http.Request) {
+	logger := middleware.LoggerFromContext(r.Context())
+	httputil.RenderJSON(w, logger, http.StatusNotFound, &httputil.ErrorResponse{
+		Message: http.StatusText(http.StatusNotFound),
+	})
 }
 
 var errDevServerResourceNotFound = errors.New("resource not found")

@@ -1610,6 +1610,74 @@ func TestSession(t *testing.T) {
 		}
 	})
 
+	t.Run("does not save the session when the handler discards it", func(t *testing.T) {
+		store := newFakeStore(t)
+
+		opts := SessionOptions{
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
+		}
+
+		var discarded *session.Session
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			discarded, _ = SessionFromContext(r.Context())
+			discarded.Discard()
+			w.WriteHeader(http.StatusForbidden)
+		})
+
+		ctx := WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+
+		req := httptest.NewRequest(http.MethodPost, "/", nil).WithContext(ctx)
+		rec := httptest.NewRecorder()
+
+		Session(store, opts)(next).ServeHTTP(rec, req)
+
+		if discarded == nil {
+			t.Fatal("want discarded: non-nil; got: nil")
+		}
+		data, err := store.Get(t.Context(), discarded.ID())
+		if err != nil {
+			t.Fatalf("store.Get: %v", err)
+		}
+		if data != nil {
+			t.Error("want data: nil; got: non-nil")
+		}
+	})
+
+	t.Run("leaves the session cookie as it is when the handler discards the session", func(t *testing.T) {
+		store := newFakeStore(t)
+
+		opts := SessionOptions{
+			Name:                     "sid",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     24 * time.Hour,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
+		}
+
+		var discarded *session.Session
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			discarded, _ = SessionFromContext(r.Context())
+			discarded.Discard()
+			w.WriteHeader(http.StatusForbidden)
+		})
+
+		ctx := WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+
+		req := httptest.NewRequest(http.MethodPost, "/", nil).WithContext(ctx)
+		rec := httptest.NewRecorder()
+
+		Session(store, opts)(next).ServeHTTP(rec, req)
+
+		if discarded == nil {
+			t.Fatal("want discarded: non-nil; got: nil")
+		}
+		if got := rec.Result().Header.Values("Set-Cookie"); len(got) != 0 {
+			t.Errorf("want Set-Cookie: empty; got: %q", got)
+		}
+	})
+
 	t.Run("removes the session from the store when the handler destroys it", func(t *testing.T) {
 		store := newFakeStore(t)
 		seeded := session.New()

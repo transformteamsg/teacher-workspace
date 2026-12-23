@@ -57,6 +57,8 @@ type SessionOptions struct {
 // handler returns if it writes nothing, so changes made to the session after
 // the first write are lost. The update goes ahead even if the client has
 // disconnected:
+//   - A discarded session is not saved, and the session cookie is left as it
+//     is.
 //   - A destroyed session is removed, and the session cookie is expired.
 //   - A session that is no longer in the store, such as one destroyed by
 //     another request, is not saved, and the session cookie is left as it is,
@@ -156,6 +158,10 @@ func Session(store session.Store, opts SessionOptions) Middleware {
 					case err != nil:
 						logger.Error("failed to commit session", "err", err)
 						return err
+					}
+
+					if sess.IsDiscarded() {
+						return nil
 					}
 
 					cookie := &http.Cookie{
