@@ -87,8 +87,7 @@ func CSRF(reject http.HandlerFunc) Middleware {
 				}
 				token = form.Get("csrf_token")
 
-				// Reading the body used it up, so give next a fresh one. The copy keeps
-				// the caller's request unmodified.
+				// Reading the body used it up, so give next a fresh one.
 				r = r.WithContext(r.Context())
 				r.Body = io.NopCloser(bytes.NewReader(body))
 			}
