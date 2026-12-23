@@ -127,7 +127,7 @@ func (h *Handler) Routes(store session.Store) http.Handler {
 	mux.Handle("/", middleware.Chain(
 		app,
 		middleware.Session(store, sessionOpts),
-		middleware.CSRF(render422),
+		middleware.CSRF(renderInvalidCSRFToken),
 	))
 
 	return mux
@@ -213,9 +213,11 @@ func render404(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// render422 writes a 422 error response: plain text if the request accepts HTML,
-// as one the browser shows as a page does, and JSON otherwise.
-func render422(w http.ResponseWriter, r *http.Request) {
+// renderInvalidCSRFToken writes a 422 error response: plain text if the request
+// accepts HTML, as one the browser shows as a page does, and JSON otherwise. The
+// JSON message says the CSRF token is invalid, which tells the response apart
+// from a 422 sent by a remote app backend.
+func renderInvalidCSRFToken(w http.ResponseWriter, r *http.Request) {
 	logger := middleware.LoggerFromContext(r.Context())
 
 	if strings.Contains(r.Header.Get("Accept"), httputil.MIMETextHTML) {
@@ -224,7 +226,7 @@ func render422(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httputil.RenderJSON(w, logger, http.StatusUnprocessableEntity, &httputil.ErrorResponse{
-		Message: http.StatusText(http.StatusUnprocessableEntity),
+		Message: "Invalid CSRF token",
 	})
 }
 
