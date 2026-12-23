@@ -11,32 +11,24 @@ import (
 	"github.com/transformteamsg/teacher-workspace/server/internal/httputil"
 )
 
-// CSRF returns a middleware that serves a GET, HEAD, or OPTIONS request with
-// the handler it wraps. It serves any other request with that handler only
-// if the request is same-origin and carries a token that verifies against the
-// request's session, and with reject otherwise. Each rejection is logged as a
-// warning.
+// CSRF returns a middleware that protects the handler it wraps from cross-site
+// request forgery. A request with a method other than GET, HEAD, or OPTIONS is
+// served with reject, and logged as a warning, unless it is same-origin and
+// carries a CSRF token for its session.
 //
-// The token is the value of the X-CSRF-Token header, even when that is empty.
-// Without the header, it is the csrf_token field of an
-// application/x-www-form-urlencoded body. A token in the query string or in any
-// other type of body is ignored.
-//
-// A form body is read only when the header is missing. One over 1 MB gets a 413
-// and reaches neither handler, and one that cannot be parsed is rejected. The
-// wrapped handler can still read the body.
+// The token goes in the X-CSRF-Token header or, for a request without that
+// header, in the csrf_token field of a URL-encoded form. A form over 1 MB gets a
+// 413 instead. The wrapped handler can still read the body.
 //
 // A request is same-origin when its Sec-Fetch-Site header is same-origin or
 // none. Without Sec-Fetch-Site, it is same-origin when its Origin header is
 // missing or names the request's host.
 //
-// A request that is rejected or gets a 413 has its session discarded. A browser
-// leaves the session cookie off a cross-site POST, so the request gets a new
-// session, whose cookie would replace the one the browser still holds.
+// A refused request leaves the client's session and session cookie as they are,
+// so changes reject makes to the session are lost.
 //
-// The middleware must run inside [Session], which attaches the session it
-// reads. If a request with any other method has no session, it responds with 500
-// and does not serve either handler.
+// The middleware must run inside [Session]. A request that needs a token but has
+// no session gets a 500.
 func CSRF(reject http.HandlerFunc) Middleware {
 	origin := http.NewCrossOriginProtection()
 
@@ -59,6 +51,8 @@ func CSRF(reject http.HandlerFunc) Middleware {
 
 			if err := origin.Check(r); err != nil {
 				logger.Warn("rejected cross-origin request", "err", err)
+				// A browser leaves the session cookie off a cross-site POST, so sess is
+				// new, and its cookie would replace the one the browser still holds.
 				sess.Discard()
 				reject(w, r)
 				return
