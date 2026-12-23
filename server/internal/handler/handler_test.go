@@ -222,6 +222,67 @@ func TestHandler_Routes(t *testing.T) {
 			t.Error("want reached: false; got: true")
 		}
 	})
+
+	t.Run("rejects a request under /api/ with its CSRF token in the form before it reaches the remote backend", func(t *testing.T) {
+		var reached atomic.Bool
+		postsBackendURL := newRemoteBackend(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			reached.Store(true)
+		}))
+
+		h := &Handler{
+			cfg: &config.Config{
+				Session: config.SessionConfig{
+					Name:                     "tw_session",
+					DefaultTTL:               time.Hour,
+					AuthenticatedIdleTTL:     time.Hour,
+					AuthenticatedAbsoluteTTL: 24 * time.Hour,
+				},
+				Edupass: config.EdupassConfig{
+					EndSessionURL:         &url.URL{Scheme: "https", Host: "edupass.example.com", Path: "/oauth2/logout"},
+					PostLogoutRedirectURL: &url.URL{Scheme: "https", Host: "tw.example.com", Path: "/login"},
+				},
+				RemoteApps: config.RemoteAppsConfig{
+					SignedTokenTTL:          time.Minute,
+					ProxyTimeout:            10 * time.Second,
+					ProxyStreamTimeout:      10 * time.Second,
+					PostsManifestURL:        &url.URL{Scheme: "https", Host: "posts.example.com", Path: "/mf-manifest.json"},
+					PostsBackendBaseURL:     postsBackendURL,
+					PostsBackendSigningKey:  "posts-string-secret-at-least-256-bits-long",
+					PostsAllowedSchoolCodes: "*",
+				},
+			},
+		}
+
+		store := memstore.New()
+		sess := session.New()
+		sess.SetUser(session.User{
+			ID:         "staff-1",
+			Email:      "teacher@example.com",
+			Role:       "ROLE_TEACHER",
+			SchoolCode: "1234",
+			Attributes: []string{},
+		})
+		if err := session.Commit(t.Context(), store, sess, time.Hour); err != nil {
+			t.Fatalf("session.Commit: %v", err)
+		}
+
+		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+		body := url.Values{"csrf_token": {sess.CSRFToken()}}.Encode()
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/posts/hello", strings.NewReader(body))
+		req.AddCookie(&http.Cookie{Name: "tw_session", Value: sess.ID()})
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+
+		h.Routes(store).ServeHTTP(rec, req)
+
+		if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
+			t.Errorf("want status: %d; got: %d", want, got)
+		}
+		if reached.Load() {
+			t.Error("want reached: false; got: true")
+		}
+	})
 }
 
 func TestRender401(t *testing.T) {

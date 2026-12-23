@@ -37,7 +37,7 @@ func TestCSRF(t *testing.T) {
 				req.Header.Set("Sec-Fetch-Site", "cross-site")
 				rec := httptest.NewRecorder()
 
-				CSRF(reject)(next).ServeHTTP(rec, req)
+				CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 				if want, got := http.StatusCreated, rec.Code; want != got {
 					t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -67,7 +67,7 @@ func TestCSRF(t *testing.T) {
 				req.Header.Set("X-CSRF-Token", sess.CSRFToken())
 				rec := httptest.NewRecorder()
 
-				CSRF(reject)(next).ServeHTTP(rec, req)
+				CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 				if want, got := http.StatusCreated, rec.Code; want != got {
 					t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -98,7 +98,7 @@ func TestCSRF(t *testing.T) {
 				req.Header.Set("X-CSRF-Token", sess.CSRFToken())
 				rec := httptest.NewRecorder()
 
-				CSRF(reject)(next).ServeHTTP(rec, req)
+				CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 				if want, got := http.StatusForbidden, rec.Code; want != got {
 					t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -130,7 +130,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("X-CSRF-Token", sess.CSRFToken())
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusForbidden, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -159,7 +159,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("X-CSRF-Token", sess.CSRFToken())
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusCreated, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -184,7 +184,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("X-CSRF-Token", sess.CSRFToken())
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusCreated, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -209,7 +209,7 @@ func TestCSRF(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/", nil).WithContext(ctx)
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusForbidden, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -238,7 +238,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("Sec-Fetch-Site", "same-origin")
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusForbidden, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -268,7 +268,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("X-CSRF-Token", session.New().CSRFToken())
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusForbidden, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -299,7 +299,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("X-CSRF-Token", token)
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusForbidden, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -331,10 +331,62 @@ func TestCSRF(t *testing.T) {
 				req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 				rec := httptest.NewRecorder()
 
-				CSRF(reject)(next).ServeHTTP(rec, req)
+				CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 				if want, got := http.StatusCreated, rec.Code; want != got {
 					t.Errorf("want rec.Code: %d; got: %d", want, got)
+				}
+			})
+		}
+	})
+
+	t.Run("rejects a request with a valid token in the form when FormField is", func(t *testing.T) {
+		for _, test := range []struct {
+			name      string
+			formField string
+		}{
+			{
+				name:      "empty",
+				formField: "",
+			},
+			{
+				name:      "the name of another field",
+				formField: "authenticity_token",
+			},
+		} {
+			t.Run(test.name, func(t *testing.T) {
+				sess := session.New()
+				sess.SetUser(session.User{Email: "teacher@example.com"})
+
+				var nextCalled bool
+				next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					nextCalled = true
+				})
+				reject := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.WriteHeader(http.StatusForbidden)
+				})
+
+				ctx := WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+				ctx = WithSession(ctx, sess)
+
+				// The unnamed field also holds a valid token, so an empty FormField must
+				// not be taken as its name.
+				body := url.Values{
+					"csrf_token": {sess.CSRFToken()},
+					"":           {sess.CSRFToken()},
+				}.Encode()
+				req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)).WithContext(ctx)
+				req.Header.Set("Sec-Fetch-Site", "same-origin")
+				req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+				rec := httptest.NewRecorder()
+
+				CSRF(reject, CSRFOptions{FormField: test.formField})(next).ServeHTTP(rec, req)
+
+				if want, got := http.StatusForbidden, rec.Code; want != got {
+					t.Errorf("want rec.Code: %d; got: %d", want, got)
+				}
+				if nextCalled {
+					t.Error("want nextCalled: false; got: true")
 				}
 			})
 		}
@@ -360,7 +412,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusCreated, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -393,7 +445,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 		if got := string(rawBody); body != got {
 			t.Errorf("want rawBody: %q; got: %q", body, got)
@@ -421,7 +473,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusForbidden, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -453,7 +505,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusForbidden, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -499,7 +551,7 @@ func TestCSRF(t *testing.T) {
 				req.Header.Set("X-CSRF-Token", test.header)
 				rec := httptest.NewRecorder()
 
-				CSRF(reject)(next).ServeHTTP(rec, req)
+				CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 				if want, got := http.StatusForbidden, rec.Code; want != got {
 					t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -554,7 +606,7 @@ func TestCSRF(t *testing.T) {
 				req.Header.Set("Content-Type", test.contentType)
 				rec := httptest.NewRecorder()
 
-				CSRF(reject)(next).ServeHTTP(rec, req)
+				CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 				if want, got := http.StatusForbidden, rec.Code; want != got {
 					t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -587,7 +639,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusForbidden, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -617,7 +669,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusForbidden, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -648,7 +700,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusCreated, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -678,7 +730,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusRequestEntityTooLarge, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -745,7 +797,7 @@ func TestCSRF(t *testing.T) {
 				req.Header.Set("Sec-Fetch-Site", test.site)
 				req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-				CSRF(reject)(next).ServeHTTP(rec, req)
+				CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 				if !rec.discarded {
 					t.Error("want rec.discarded: true; got: false")
@@ -772,7 +824,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("X-CSRF-Token", sess.CSRFToken())
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusCreated, rec.Code; want != got {
 			t.Fatalf("want rec.Code: %d; got: %d", want, got)
@@ -799,7 +851,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("X-CSRF-Token", sess.CSRFToken())
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 		records := decodeLogRecords[csrfLogRecord](t, &logs)
 		if want, got := 1, len(records); want != got {
@@ -832,7 +884,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("Sec-Fetch-Site", "same-origin")
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 		records := decodeLogRecords[csrfLogRecord](t, &logs)
 		if want, got := 1, len(records); want != got {
@@ -864,7 +916,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 		records := decodeLogRecords[csrfLogRecord](t, &logs)
 		if want, got := 1, len(records); want != got {
@@ -898,7 +950,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 		records := decodeLogRecords[csrfLogRecord](t, &logs)
 		if want, got := 1, len(records); want != got {
@@ -933,7 +985,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{FormField: "csrf_token"})(next).ServeHTTP(rec, req)
 
 		records := decodeLogRecords[csrfLogRecord](t, &logs)
 		if want, got := 1, len(records); want != got {
@@ -965,7 +1017,7 @@ func TestCSRF(t *testing.T) {
 		req.Header.Set("Sec-Fetch-Site", "same-origin")
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 		if want, got := http.StatusInternalServerError, rec.Code; want != got {
 			t.Errorf("want rec.Code: %d; got: %d", want, got)
@@ -986,7 +1038,7 @@ func TestCSRF(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/", nil).WithContext(ctx)
 		rec := httptest.NewRecorder()
 
-		CSRF(reject)(next).ServeHTTP(rec, req)
+		CSRF(reject, CSRFOptions{})(next).ServeHTTP(rec, req)
 
 		records := decodeLogRecords[csrfLogRecord](t, &logs)
 		if want, got := 1, len(records); want != got {

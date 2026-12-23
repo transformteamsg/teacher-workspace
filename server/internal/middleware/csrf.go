@@ -11,14 +11,24 @@ import (
 	"github.com/transformteamsg/teacher-workspace/server/internal/httputil"
 )
 
+// CSRFOptions configures the [CSRF] middleware. The zero value accepts a token
+// only from the X-CSRF-Token header.
+type CSRFOptions struct {
+	// FormField is the name of the URL-encoded form field that may carry the token
+	// of a request without an X-CSRF-Token header. Empty means no form field is
+	// accepted.
+	FormField string
+}
+
 // CSRF returns a middleware that protects the handler it wraps from cross-site
 // request forgery. A request with a method other than GET, HEAD, or OPTIONS is
 // served with reject, and logged as a warning, unless it is same-origin and
 // carries a CSRF token for its session.
 //
-// The token goes in the X-CSRF-Token header or, for a request without that
-// header, in the csrf_token field of a URL-encoded form. A form over 1 MB gets a
-// 413 instead. The wrapped handler can still read the body.
+// The token goes in the X-CSRF-Token header. If [CSRFOptions.FormField] is set, a
+// request without that header can carry it in that field of a URL-encoded form
+// instead, and such a form over 1 MB gets a 413. The wrapped handler can still
+// read the body.
 //
 // A request is same-origin when its Sec-Fetch-Site header is same-origin or
 // none. Without Sec-Fetch-Site, it is same-origin when its Origin header is
@@ -29,7 +39,7 @@ import (
 //
 // The middleware must run inside [Session]. A request that needs a token but has
 // no session gets a 500.
-func CSRF(reject http.HandlerFunc) Middleware {
+func CSRF(reject http.HandlerFunc, opts CSRFOptions) Middleware {
 	origin := http.NewCrossOriginProtection()
 
 	return func(next http.Handler) http.Handler {
@@ -62,7 +72,7 @@ func CSRF(reject http.HandlerFunc) Middleware {
 			var token string
 			if values := r.Header.Values("X-CSRF-Token"); len(values) > 0 {
 				token = values[0]
-			} else if mediaType, _, err := mime.ParseMediaType(r.Header.Get(httputil.HeaderContentType)); err == nil && mediaType == httputil.MIMEApplicationForm {
+			} else if opts.FormField != "" && isURLEncodedForm(r) {
 				body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
 				if err != nil {
 					if tooLarge, ok := errors.AsType[*http.MaxBytesError](err); ok {
@@ -85,7 +95,7 @@ func CSRF(reject http.HandlerFunc) Middleware {
 					reject(w, r)
 					return
 				}
-				token = form.Get("csrf_token")
+				token = form.Get(opts.FormField)
 
 				// Reading the body used it up, so give next a fresh one.
 				r = r.WithContext(r.Context())
@@ -102,4 +112,11 @@ func CSRF(reject http.HandlerFunc) Middleware {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// isURLEncodedForm reports whether r's Content-Type is that of a URL-encoded
+// form, with or without parameters such as a charset.
+func isURLEncodedForm(r *http.Request) bool {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get(httputil.HeaderContentType))
+	return err == nil && mediaType == httputil.MIMEApplicationForm
 }

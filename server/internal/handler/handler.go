@@ -101,8 +101,10 @@ func New(cfg *config.Config) (*Handler, error) {
 // page, carrying the requested URL to return to.
 //
 // Every route except the static assets, open or not, is protected by
-// [middleware.CSRF]. A request it rejects is never checked for a logged-in user,
-// and leaves the client's session cookie as it is.
+// [middleware.CSRF]. A request under /api/ must carry its token in the
+// X-CSRF-Token header, and any other request can carry it in the csrf_token form
+// field instead. A request that is rejected is never checked for a logged-in
+// user, and leaves the client's session cookie as it is.
 func (h *Handler) Routes(store session.Store) http.Handler {
 	sessionOpts := middleware.SessionOptions{
 		Name:                     h.cfg.Session.Name,
@@ -124,10 +126,17 @@ func (h *Handler) Routes(store session.Store) http.Handler {
 	// Static assets skip the session middleware, so their responses stay
 	// cacheable and each asset request doesn't load a session from the store.
 	mux.HandleFunc("/static/", h.static)
+	// A form token under /api/ would be forwarded to the remote app backend with
+	// the rest of the body, so only the header is accepted there.
+	mux.Handle("/api/", middleware.Chain(
+		app,
+		middleware.Session(store, sessionOpts),
+		middleware.CSRF(renderInvalidCSRFToken, middleware.CSRFOptions{}),
+	))
 	mux.Handle("/", middleware.Chain(
 		app,
 		middleware.Session(store, sessionOpts),
-		middleware.CSRF(renderInvalidCSRFToken),
+		middleware.CSRF(renderInvalidCSRFToken, middleware.CSRFOptions{FormField: "csrf_token"}),
 	))
 
 	return mux
