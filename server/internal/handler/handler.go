@@ -131,12 +131,12 @@ func (h *Handler) Routes(store session.Store) http.Handler {
 	mux.Handle("/api/", middleware.Chain(
 		app,
 		middleware.Session(store, sessionOpts),
-		middleware.CSRF(renderInvalidCSRFToken, middleware.CSRFOptions{}),
+		middleware.CSRF(render403, middleware.CSRFOptions{}),
 	))
 	mux.Handle("/", middleware.Chain(
 		app,
 		middleware.Session(store, sessionOpts),
-		middleware.CSRF(renderInvalidCSRFToken, middleware.CSRFOptions{FormField: "csrf_token"}),
+		middleware.CSRF(render403, middleware.CSRFOptions{FormField: "csrf_token"}),
 	))
 
 	return mux
@@ -214,19 +214,9 @@ func render401(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// render404 writes a 404 JSON error response.
-func render404(w http.ResponseWriter, r *http.Request) {
-	logger := middleware.LoggerFromContext(r.Context())
-	httputil.RenderJSON(w, logger, http.StatusNotFound, &httputil.ErrorResponse{
-		Message: http.StatusText(http.StatusNotFound),
-	})
-}
-
-// renderInvalidCSRFToken writes a 403 error response: plain text if the request
-// accepts HTML, as one the browser shows as a page does, and JSON otherwise. The
-// JSON message says the CSRF token is invalid, which tells the response apart
-// from a 403 sent by a remote app backend.
-func renderInvalidCSRFToken(w http.ResponseWriter, r *http.Request) {
+// render403 writes a 403 error response: plain text if the request accepts HTML,
+// as one the browser shows as a page does, and JSON otherwise.
+func render403(w http.ResponseWriter, r *http.Request) {
 	logger := middleware.LoggerFromContext(r.Context())
 
 	if strings.Contains(r.Header.Get("Accept"), httputil.MIMETextHTML) {
@@ -235,7 +225,15 @@ func renderInvalidCSRFToken(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httputil.RenderJSON(w, logger, http.StatusForbidden, &httputil.ErrorResponse{
-		Message: "Invalid CSRF token",
+		Message: http.StatusText(http.StatusForbidden),
+	})
+}
+
+// render404 writes a 404 JSON error response.
+func render404(w http.ResponseWriter, r *http.Request) {
+	logger := middleware.LoggerFromContext(r.Context())
+	httputil.RenderJSON(w, logger, http.StatusNotFound, &httputil.ErrorResponse{
+		Message: http.StatusText(http.StatusNotFound),
 	})
 }
 

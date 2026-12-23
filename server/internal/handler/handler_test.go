@@ -313,7 +313,7 @@ func TestRender401(t *testing.T) {
 	})
 }
 
-func TestRenderInvalidCSRFToken(t *testing.T) {
+func TestRender403(t *testing.T) {
 	t.Run("writes a 403 JSON error response when the Accept header", func(t *testing.T) {
 		for _, test := range []struct {
 			name   string
@@ -339,7 +339,7 @@ func TestRenderInvalidCSRFToken(t *testing.T) {
 				req.Header.Set("Accept", test.accept)
 				rec := httptest.NewRecorder()
 
-				renderInvalidCSRFToken(rec, req)
+				render403(rec, req)
 
 				if want, got := http.StatusForbidden, rec.Code; want != got {
 					t.Errorf("want status: %d; got: %d", want, got)
@@ -354,7 +354,7 @@ func TestRenderInvalidCSRFToken(t *testing.T) {
 				if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 					t.Fatalf("json.Unmarshal: %v", err)
 				}
-				if want, got := "Invalid CSRF token", body.Message; want != got {
+				if want, got := http.StatusText(http.StatusForbidden), body.Message; want != got {
 					t.Errorf("want body.Message: %q; got: %q", want, got)
 				}
 			})
@@ -368,7 +368,7 @@ func TestRenderInvalidCSRFToken(t *testing.T) {
 		req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 		rec := httptest.NewRecorder()
 
-		renderInvalidCSRFToken(rec, req)
+		render403(rec, req)
 
 		if want, got := http.StatusForbidden, rec.Code; want != got {
 			t.Errorf("want status: %d; got: %d", want, got)
