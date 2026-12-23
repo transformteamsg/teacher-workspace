@@ -222,19 +222,19 @@ func render404(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// renderInvalidCSRFToken writes a 422 error response: plain text if the request
+// renderInvalidCSRFToken writes a 403 error response: plain text if the request
 // accepts HTML, as one the browser shows as a page does, and JSON otherwise. The
 // JSON message says the CSRF token is invalid, which tells the response apart
-// from a 422 sent by a remote app backend.
+// from a 403 sent by a remote app backend.
 func renderInvalidCSRFToken(w http.ResponseWriter, r *http.Request) {
 	logger := middleware.LoggerFromContext(r.Context())
 
 	if strings.Contains(r.Header.Get("Accept"), httputil.MIMETextHTML) {
-		httputil.RenderPlain(w, logger, http.StatusUnprocessableEntity)
+		httputil.RenderPlain(w, logger, http.StatusForbidden)
 		return
 	}
 
-	httputil.RenderJSON(w, logger, http.StatusUnprocessableEntity, &httputil.ErrorResponse{
+	httputil.RenderJSON(w, logger, http.StatusForbidden, &httputil.ErrorResponse{
 		Message: "Invalid CSRF token",
 	})
 }

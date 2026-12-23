@@ -96,7 +96,7 @@ func TestHandler_Routes(t *testing.T) {
 
 		h.Routes(store).ServeHTTP(rec, req)
 
-		if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
+		if want, got := http.StatusForbidden, rec.Code; want != got {
 			t.Errorf("want status: %d; got: %d", want, got)
 		}
 		loaded, err := session.Load(t.Context(), store, sess.ID())
@@ -154,7 +154,7 @@ func TestHandler_Routes(t *testing.T) {
 
 				h.Routes(store).ServeHTTP(rec, req)
 
-				if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
+				if want, got := http.StatusForbidden, rec.Code; want != got {
 					t.Errorf("want status: %d; got: %d", want, got)
 				}
 				if got := rec.Result().Header.Values("Set-Cookie"); len(got) != 0 {
@@ -215,7 +215,7 @@ func TestHandler_Routes(t *testing.T) {
 
 		h.Routes(store).ServeHTTP(rec, req)
 
-		if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
+		if want, got := http.StatusForbidden, rec.Code; want != got {
 			t.Errorf("want status: %d; got: %d", want, got)
 		}
 		if reached.Load() {
@@ -276,7 +276,7 @@ func TestHandler_Routes(t *testing.T) {
 
 		h.Routes(store).ServeHTTP(rec, req)
 
-		if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
+		if want, got := http.StatusForbidden, rec.Code; want != got {
 			t.Errorf("want status: %d; got: %d", want, got)
 		}
 		if reached.Load() {
@@ -314,7 +314,7 @@ func TestRender401(t *testing.T) {
 }
 
 func TestRenderInvalidCSRFToken(t *testing.T) {
-	t.Run("writes a 422 JSON error response when the Accept header", func(t *testing.T) {
+	t.Run("writes a 403 JSON error response when the Accept header", func(t *testing.T) {
 		for _, test := range []struct {
 			name   string
 			accept string
@@ -341,7 +341,7 @@ func TestRenderInvalidCSRFToken(t *testing.T) {
 
 				renderInvalidCSRFToken(rec, req)
 
-				if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
+				if want, got := http.StatusForbidden, rec.Code; want != got {
 					t.Errorf("want status: %d; got: %d", want, got)
 				}
 				if want, got := httputil.MIMEApplicationJSONCharsetUTF8, rec.Header().Get("Content-Type"); want != got {
@@ -361,7 +361,7 @@ func TestRenderInvalidCSRFToken(t *testing.T) {
 		}
 	})
 
-	t.Run("writes a 422 plain text response when the Accept header names HTML", func(t *testing.T) {
+	t.Run("writes a 403 plain text response when the Accept header names HTML", func(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 
 		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/logout", nil)
@@ -370,13 +370,13 @@ func TestRenderInvalidCSRFToken(t *testing.T) {
 
 		renderInvalidCSRFToken(rec, req)
 
-		if want, got := http.StatusUnprocessableEntity, rec.Code; want != got {
+		if want, got := http.StatusForbidden, rec.Code; want != got {
 			t.Errorf("want status: %d; got: %d", want, got)
 		}
 		if want, got := httputil.MIMETextPlainCharsetUTF8, rec.Header().Get("Content-Type"); want != got {
 			t.Errorf("want Content-Type: %q; got: %q", want, got)
 		}
-		if want, got := http.StatusText(http.StatusUnprocessableEntity), rec.Body.String(); want != got {
+		if want, got := http.StatusText(http.StatusForbidden), rec.Body.String(); want != got {
 			t.Errorf("want rec.Body.String(): %q; got: %q", want, got)
 		}
 	})
