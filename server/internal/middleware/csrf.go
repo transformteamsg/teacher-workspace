@@ -51,9 +51,9 @@ func CSRF(reject http.HandlerFunc) Middleware {
 
 			if err := origin.Check(r); err != nil {
 				logger.Warn("rejected cross-origin request", "err", err)
-				// A rejected request must not replace the client's session. A cross-site
-				// state-changing request arrives without the session cookie. Its response
-				// must not set a new one.
+				// A rejected request must not replace the client's session or issue a new
+				// session cookie, even when it arrives without one, as a cross-site POST
+				// does.
 				sess.Discard()
 				reject(w, r)
 				return
