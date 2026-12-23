@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router';
 import TeacherIllustration from '~/assets/images/teacher-illustration.png';
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
+import { preloadedState } from '~/stores/preloaded-state';
 
 // Must match the loginErr* constants in server/internal/handler/auth.go.
 type LoginErrorCode =
@@ -51,7 +52,7 @@ export default function LoginView() {
   const loginError = errorParam === null ? null : loginErrors[toLoginErrorCode(errorParam)];
   const alertRef = useRef<HTMLDivElement>(null);
 
-  const loginHref = returnTo
+  const loginAction = returnTo
     ? `/auth/edupass?return_to=${encodeURIComponent(returnTo)}`
     : '/auth/edupass';
 
@@ -99,9 +100,12 @@ export default function LoginView() {
               </Alert>
             )}
 
-            <Button render={<a href={loginHref} />} className="tw:mt-6 tw:w-full">
-              Sign in with Edupass
-            </Button>
+            <form method="post" action={loginAction} className="tw:mt-6">
+              <input type="hidden" name="csrf_token" value={preloadedState.csrfToken} />
+              <Button type="submit" className="tw:w-full">
+                Sign in with Edupass
+              </Button>
+            </form>
           </div>
         </div>
 

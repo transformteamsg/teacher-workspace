@@ -270,7 +270,7 @@ func TestHandler_authEdupass(t *testing.T) {
 
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass", nil)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass", nil)
 		rec := httptest.NewRecorder()
 
 		h.authEdupass(rec, req)
@@ -293,7 +293,7 @@ func TestHandler_authEdupass(t *testing.T) {
 		logger := slog.New(slog.NewJSONHandler(&logs, nil))
 		ctx := middleware.WithLogger(t.Context(), logger)
 
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass", nil)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass", nil)
 		rec := httptest.NewRecorder()
 
 		h.authEdupass(rec, req)
@@ -323,7 +323,7 @@ func TestHandler_authEdupass(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, session.New())
 
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass", nil)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass", nil)
 		rec := httptest.NewRecorder()
 
 		h.authEdupass(rec, req)
@@ -357,7 +357,7 @@ func TestHandler_authEdupass(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, session.New())
 
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass", nil)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass", nil)
 		rec := httptest.NewRecorder()
 
 		h.authEdupass(rec, req)
@@ -390,7 +390,7 @@ func TestHandler_authEdupass(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, session.New())
 
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass", nil)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass", nil)
 		rec := httptest.NewRecorder()
 
 		h.authEdupass(rec, req)
@@ -413,7 +413,7 @@ func TestHandler_authEdupass(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, session.New())
 
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass?account=staff-13", nil)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass?account=staff-13", nil)
 		rec := httptest.NewRecorder()
 
 		h.authEdupass(rec, req)
@@ -443,7 +443,7 @@ func TestHandler_authEdupass(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, session.New())
 
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass?account=staff-13", nil)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass?account=staff-13", nil)
 		rec := httptest.NewRecorder()
 
 		h.authEdupass(rec, req)
@@ -470,7 +470,7 @@ func TestHandler_authEdupass(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, session.New())
 
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass", nil)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass", nil)
 		rec := httptest.NewRecorder()
 
 		h.authEdupass(rec, req)
@@ -497,7 +497,7 @@ func TestHandler_authEdupass(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, session.New())
 
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass?account=staff-1%26prompt%3Dnone", nil)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass?account=staff-1%26prompt%3Dnone", nil)
 		rec := httptest.NewRecorder()
 
 		h.authEdupass(rec, req)
@@ -525,7 +525,7 @@ func TestHandler_authEdupass(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, sess)
 
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass", nil)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass", nil)
 		rec := httptest.NewRecorder()
 
 		h.authEdupass(rec, req)
@@ -556,7 +556,7 @@ func TestHandler_authEdupass(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, sess)
 
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass", nil)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass", nil)
 		rec := httptest.NewRecorder()
 
 		h.authEdupass(rec, req)
@@ -587,7 +587,7 @@ func TestHandler_authEdupass(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, sess)
 
-		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass", nil)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass", nil)
 		rec := httptest.NewRecorder()
 
 		h.authEdupass(rec, req)
@@ -640,7 +640,7 @@ func TestHandler_authEdupass(t *testing.T) {
 				ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 				ctx = middleware.WithSession(ctx, sess)
 
-				req := httptest.NewRequestWithContext(ctx, http.MethodGet, test.target, nil)
+				req := httptest.NewRequestWithContext(ctx, http.MethodPost, test.target, nil)
 				rec := httptest.NewRecorder()
 
 				h.authEdupass(rec, req)
@@ -666,11 +666,11 @@ func TestHandler_authEdupass(t *testing.T) {
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, sess)
 
-		firstReq := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass?return_to=%2Ffirst", nil)
+		firstReq := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass?return_to=%2Ffirst", nil)
 		firstRec := httptest.NewRecorder()
 		h.authEdupass(firstRec, firstReq)
 
-		secondReq := httptest.NewRequestWithContext(ctx, http.MethodGet, "/auth/edupass?return_to=%2Fsecond", nil)
+		secondReq := httptest.NewRequestWithContext(ctx, http.MethodPost, "/auth/edupass?return_to=%2Fsecond", nil)
 		secondRec := httptest.NewRecorder()
 		h.authEdupass(secondRec, secondReq)
 
