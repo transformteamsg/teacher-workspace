@@ -6,11 +6,9 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"slices"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -369,18 +367,12 @@ func TestCSRF(t *testing.T) {
 		}
 	})
 
-	t.Run("leaves the form and the raw body readable after reading the token from the form", func(t *testing.T) {
+	t.Run("leaves the body readable after reading the token from the form", func(t *testing.T) {
 		sess := session.New()
 		sess.SetUser(session.User{Email: "teacher@example.com"})
 
-		var form url.Values
 		var rawBody []byte
 		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if err := r.ParseForm(); err != nil {
-				t.Errorf("want err: nil; got: %v", err)
-			}
-			form = r.PostForm
-
 			var err error
 			rawBody, err = io.ReadAll(r.Body)
 			if err != nil {
@@ -395,8 +387,7 @@ func TestCSRF(t *testing.T) {
 		ctx = WithSession(ctx, sess)
 
 		// The unsorted fields and the "+" would not survive re-encoding the form.
-		token := sess.CSRFToken()
-		body := "title=Sports+day&csrf_token=" + token + "&class=1A&class=1B"
+		body := "title=Sports+day&csrf_token=" + sess.CSRFToken() + "&class=1A&class=1B"
 		req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)).WithContext(ctx)
 		req.Header.Set("Sec-Fetch-Site", "same-origin")
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -404,14 +395,6 @@ func TestCSRF(t *testing.T) {
 
 		CSRF(reject)(next).ServeHTTP(rec, req)
 
-		wantForm := url.Values{
-			"title":      {"Sports day"},
-			"csrf_token": {token},
-			"class":      {"1A", "1B"},
-		}
-		if !maps.EqualFunc(wantForm, form, slices.Equal) {
-			t.Errorf("want form: %v; got: %v", wantForm, form)
-		}
 		if got := string(rawBody); body != got {
 			t.Errorf("want rawBody: %q; got: %q", body, got)
 		}

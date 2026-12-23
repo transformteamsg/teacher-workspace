@@ -24,7 +24,7 @@ import (
 //
 // A form body is read only when the header is missing. One over 1 MB gets a 413
 // and reaches neither handler, and one that cannot be parsed is rejected. The
-// wrapped handler can still read both the parsed form and the raw body.
+// wrapped handler can still read the body.
 //
 // A request is same-origin when its Sec-Fetch-Site header is same-origin or
 // none. Without Sec-Fetch-Site, it is same-origin when its Origin header is
@@ -91,11 +91,10 @@ func CSRF(reject http.HandlerFunc) Middleware {
 				}
 				token = form.Get("csrf_token")
 
-				// With PostForm set, ParseForm does not read the body, so next can
-				// use both. The copy keeps the caller's request unmodified.
+				// Reading the body used it up, so give next a fresh one. The copy keeps
+				// the caller's request unmodified.
 				r = r.WithContext(r.Context())
 				r.Body = io.NopCloser(bytes.NewReader(body))
-				r.PostForm = form
 			}
 
 			if !sess.VerifyCSRFToken(token) {
