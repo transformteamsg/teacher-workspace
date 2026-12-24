@@ -69,7 +69,7 @@ func TestHandler_login(t *testing.T) {
 	})
 
 	t.Run("serves the login page to a user who is not logged in", func(t *testing.T) {
-		h := &Handler{indexTemplate: stubTemplate{}}
+		h := &Handler{cfg: &config.Config{}, indexTemplate: stubTemplate{}}
 
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, session.New())
@@ -94,7 +94,7 @@ func TestHandler_login(t *testing.T) {
 	})
 
 	t.Run("serves the login page with empty lists of remotes and apps", func(t *testing.T) {
-		h := &Handler{indexTemplate: newPreloadedStateTemplate()}
+		h := &Handler{cfg: &config.Config{}, indexTemplate: newPreloadedStateTemplate()}
 
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, session.New())
@@ -114,6 +114,35 @@ func TestHandler_login(t *testing.T) {
 		}
 		if want, got := `[]`, string(state.Apps); want != got {
 			t.Errorf("want state.Apps: %q; got: %q", want, got)
+		}
+	})
+
+	t.Run("embeds the deployment's PostHog settings on the login page", func(t *testing.T) {
+		h := &Handler{
+			cfg: &config.Config{PostHog: config.PostHogConfig{
+				ProjectToken: "phc_staging",
+				Host:         "https://us.i.posthog.com",
+			}},
+			indexTemplate: newPreloadedStateTemplate(),
+		}
+
+		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+		ctx = middleware.WithSession(ctx, session.New())
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/login", nil)
+		rec := httptest.NewRecorder()
+
+		h.login(rec, req)
+
+		state := decodePreloadedState(t, rec.Body.String())
+		var settings PostHog
+		if err := json.Unmarshal(state.PostHog, &settings); err != nil {
+			t.Fatalf("want PostHog JSON to decode; got: %v", err)
+		}
+		if want, got := "phc_staging", settings.ProjectToken; want != got {
+			t.Errorf("want settings.ProjectToken: %q; got: %q", want, got)
+		}
+		if want, got := "https://us.i.posthog.com", settings.Host; want != got {
+			t.Errorf("want settings.Host: %q; got: %q", want, got)
 		}
 	})
 

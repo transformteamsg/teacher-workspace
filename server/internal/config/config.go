@@ -38,6 +38,7 @@ type Config struct {
 	Session    SessionConfig    `dotenv:",squash"`
 	Edupass    EdupassConfig    `dotenv:",squash"`
 	RemoteApps RemoteAppsConfig `dotenv:",squash"`
+	PostHog    PostHogConfig    `dotenv:",squash"`
 }
 
 // Default returns a Config with only the fields that are safe in every
@@ -82,7 +83,7 @@ func Default() Config {
 
 // Validate returns an error describing every invalid field, or nil if the
 // configuration is valid. Constraints between fields are reported only once
-// every field is valid on its own.
+// every field is valid on its own. It also trims whitespace from PostHog settings.
 func (cfg *Config) Validate() error {
 	var errs []error
 
@@ -116,6 +117,7 @@ func (cfg *Config) Validate() error {
 		cfg.Session.validate(),
 		cfg.RemoteApps.validate(),
 		cfg.Edupass.validate(),
+		cfg.PostHog.validate(),
 	)...); err != nil {
 		return err
 	}
@@ -132,6 +134,32 @@ func (cfg *Config) Validate() error {
 	}
 
 	return errors.Join(errs...)
+}
+
+// PostHogConfig holds the public browser analytics settings. Its zero value disables analytics.
+type PostHogConfig struct {
+	ProjectToken string `dotenv:"TW_POSTHOG_PROJECT_TOKEN"`
+	Host         string `dotenv:"TW_POSTHOG_HOST"`
+}
+
+func (cfg *PostHogConfig) validate() error {
+	cfg.ProjectToken = strings.TrimSpace(cfg.ProjectToken)
+	cfg.Host = strings.TrimSpace(cfg.Host)
+
+	if cfg.ProjectToken == "" && cfg.Host == "" {
+		return nil
+	}
+	if cfg.ProjectToken == "" || cfg.Host == "" {
+		return errors.New("TW_POSTHOG_PROJECT_TOKEN and TW_POSTHOG_HOST must be set together")
+	}
+	host, err := url.Parse(cfg.Host)
+	if err != nil || (host.Scheme != "http" && host.Scheme != "https") || host.Hostname() == "" || host.User != nil {
+		return errors.New("TW_POSTHOG_HOST must be an absolute HTTP or HTTPS URL without user credentials")
+	}
+	if host.ForceQuery || host.RawQuery != "" || strings.Contains(cfg.Host, "#") {
+		return errors.New("TW_POSTHOG_HOST must not include a query string or fragment")
+	}
+	return nil
 }
 
 // ServerConfig represents the configuration for the HTTP server.
