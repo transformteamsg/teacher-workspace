@@ -59,11 +59,12 @@ func Default() Config {
 			IdleTimeout:       60 * time.Second,
 		},
 		Session: SessionConfig{
-			Name:             "tw_session",
-			DefaultTTL:       time.Hour,
-			AuthenticatedTTL: 30 * time.Minute,
-			Secure:           true,
-			StoreProvider:    SessionStoreProviderMemory,
+			Name:                     "tw_session",
+			DefaultTTL:               time.Hour,
+			AuthenticatedIdleTTL:     30 * time.Minute,
+			AuthenticatedAbsoluteTTL: 30 * 24 * time.Hour,
+			Secure:                   true,
+			StoreProvider:            SessionStoreProviderMemory,
 			Valkey: SessionValkeyConfig{
 				Prefix: "session:",
 			},
@@ -123,10 +124,16 @@ func (cfg *Config) Validate() error {
 
 	// A proxy timeout must fire while the server can still write a response.
 	if cfg.RemoteApps.ProxyTimeout >= cfg.Server.WriteTimeout {
-		return fmt.Errorf("TW_REMOTE_PROXY_TIMEOUT must be < TW_SERVER_WRITE_TIMEOUT (%v); got %v", cfg.Server.WriteTimeout, cfg.RemoteApps.ProxyTimeout)
+		errs = append(errs, fmt.Errorf("TW_REMOTE_PROXY_TIMEOUT must be < TW_SERVER_WRITE_TIMEOUT (%v); got %v", cfg.Server.WriteTimeout, cfg.RemoteApps.ProxyTimeout))
 	}
 
-	return nil
+	// An absolute lifetime shorter than the idle timeout would leave the idle
+	// timeout with no effect, which is more likely a mistake than a policy.
+	if cfg.Session.AuthenticatedAbsoluteTTL < cfg.Session.AuthenticatedIdleTTL {
+		errs = append(errs, fmt.Errorf("TW_SESSION_AUTHENTICATED_ABSOLUTE_TTL must be >= TW_SESSION_AUTHENTICATED_IDLE_TTL (%v); got %v", cfg.Session.AuthenticatedIdleTTL, cfg.Session.AuthenticatedAbsoluteTTL))
+	}
+
+	return errors.Join(errs...)
 }
 
 // PostHogConfig holds the public browser analytics settings. Its zero value disables analytics.
@@ -195,11 +202,12 @@ const (
 
 // SessionConfig represents the configuration for sessions.
 type SessionConfig struct {
-	Name             string               `dotenv:"TW_SESSION_NAME"`
-	DefaultTTL       time.Duration        `dotenv:"TW_SESSION_DEFAULT_TTL"`
-	AuthenticatedTTL time.Duration        `dotenv:"TW_SESSION_AUTHENTICATED_TTL"`
-	Secure           bool                 `dotenv:"TW_SESSION_SECURE"`
-	StoreProvider    SessionStoreProvider `dotenv:"TW_SESSION_STORE_PROVIDER"`
+	Name                     string               `dotenv:"TW_SESSION_NAME"`
+	DefaultTTL               time.Duration        `dotenv:"TW_SESSION_DEFAULT_TTL"`
+	AuthenticatedIdleTTL     time.Duration        `dotenv:"TW_SESSION_AUTHENTICATED_IDLE_TTL"`
+	AuthenticatedAbsoluteTTL time.Duration        `dotenv:"TW_SESSION_AUTHENTICATED_ABSOLUTE_TTL"`
+	Secure                   bool                 `dotenv:"TW_SESSION_SECURE"`
+	StoreProvider            SessionStoreProvider `dotenv:"TW_SESSION_STORE_PROVIDER"`
 
 	Valkey SessionValkeyConfig `dotenv:",squash"`
 }
@@ -229,8 +237,11 @@ func (cfg SessionConfig) validate() error {
 	if cfg.DefaultTTL < time.Second {
 		errs = append(errs, fmt.Errorf("TW_SESSION_DEFAULT_TTL must be at least 1s; got %v", cfg.DefaultTTL))
 	}
-	if cfg.AuthenticatedTTL < time.Second {
-		errs = append(errs, fmt.Errorf("TW_SESSION_AUTHENTICATED_TTL must be at least 1s; got %v", cfg.AuthenticatedTTL))
+	if cfg.AuthenticatedIdleTTL < time.Second {
+		errs = append(errs, fmt.Errorf("TW_SESSION_AUTHENTICATED_IDLE_TTL must be at least 1s; got %v", cfg.AuthenticatedIdleTTL))
+	}
+	if cfg.AuthenticatedAbsoluteTTL < time.Second {
+		errs = append(errs, fmt.Errorf("TW_SESSION_AUTHENTICATED_ABSOLUTE_TTL must be at least 1s; got %v", cfg.AuthenticatedAbsoluteTTL))
 	}
 
 	switch cfg.StoreProvider {

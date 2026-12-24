@@ -65,7 +65,10 @@ func TestDefault(t *testing.T) {
 		if want, got := time.Hour, cfg.Session.DefaultTTL; want != got {
 			t.Errorf("want: %v; got: %v", want, got)
 		}
-		if want, got := 30*time.Minute, cfg.Session.AuthenticatedTTL; want != got {
+		if want, got := 30*time.Minute, cfg.Session.AuthenticatedIdleTTL; want != got {
+			t.Errorf("want: %v; got: %v", want, got)
+		}
+		if want, got := 30*24*time.Hour, cfg.Session.AuthenticatedAbsoluteTTL; want != got {
 			t.Errorf("want: %v; got: %v", want, got)
 		}
 		if want, got := true, cfg.Session.Secure; want != got {
@@ -260,6 +263,12 @@ func TestConfig_Validate(t *testing.T) {
 		}
 		if want, got := (PostHogConfig{ProjectToken: "phc_test", Host: "https://analytics.example.com/ingest"}), cfg.PostHog; want != got {
 			t.Errorf("want cfg.PostHog: %+v; got: %+v", want, got)
+	t.Run("accepts an authenticated absolute TTL equal to the authenticated idle TTL", func(t *testing.T) {
+		cfg := validConfig()
+		cfg.Session.AuthenticatedAbsoluteTTL = cfg.Session.AuthenticatedIdleTTL
+
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("want err: nil; got: %v", err)
 		}
 	})
 
@@ -352,6 +361,11 @@ func TestConfig_Validate(t *testing.T) {
 				name:   "proxy timeout above the write timeout",
 				mutate: func(c *Config) { c.RemoteApps.ProxyTimeout = c.Server.WriteTimeout + time.Second },
 				want:   "TW_REMOTE_PROXY_TIMEOUT must be < TW_SERVER_WRITE_TIMEOUT (30s); got 31s",
+			},
+			{
+				name:   "authenticated absolute TTL below the authenticated idle TTL",
+				mutate: func(c *Config) { c.Session.AuthenticatedAbsoluteTTL = c.Session.AuthenticatedIdleTTL - time.Second },
+				want:   "TW_SESSION_AUTHENTICATED_ABSOLUTE_TTL must be >= TW_SESSION_AUTHENTICATED_IDLE_TTL (30m0s); got 29m59s",
 			},
 		} {
 			t.Run(test.name, func(t *testing.T) {
@@ -547,8 +561,12 @@ func TestSessionConfig_validate(t *testing.T) {
 				mutate: func(c *SessionConfig) { c.DefaultTTL = time.Second },
 			},
 			{
-				name:   "authenticated TTL of exactly 1s",
-				mutate: func(c *SessionConfig) { c.AuthenticatedTTL = time.Second },
+				name:   "authenticated idle TTL of exactly 1s",
+				mutate: func(c *SessionConfig) { c.AuthenticatedIdleTTL = time.Second },
+			},
+			{
+				name:   "authenticated absolute TTL of exactly 1s",
+				mutate: func(c *SessionConfig) { c.AuthenticatedAbsoluteTTL = time.Second },
 			},
 		} {
 			t.Run(test.name, func(t *testing.T) {
@@ -619,19 +637,34 @@ func TestSessionConfig_validate(t *testing.T) {
 				want:   "TW_SESSION_DEFAULT_TTL must be at least 1s; got 500ms",
 			},
 			{
-				name:   "zero authenticated TTL",
-				mutate: func(c *SessionConfig) { c.AuthenticatedTTL = 0 },
-				want:   "TW_SESSION_AUTHENTICATED_TTL must be at least 1s; got 0s",
+				name:   "zero authenticated idle TTL",
+				mutate: func(c *SessionConfig) { c.AuthenticatedIdleTTL = 0 },
+				want:   "TW_SESSION_AUTHENTICATED_IDLE_TTL must be at least 1s; got 0s",
 			},
 			{
-				name:   "negative authenticated TTL",
-				mutate: func(c *SessionConfig) { c.AuthenticatedTTL = -time.Second },
-				want:   "TW_SESSION_AUTHENTICATED_TTL must be at least 1s; got -1s",
+				name:   "negative authenticated idle TTL",
+				mutate: func(c *SessionConfig) { c.AuthenticatedIdleTTL = -time.Second },
+				want:   "TW_SESSION_AUTHENTICATED_IDLE_TTL must be at least 1s; got -1s",
 			},
 			{
-				name:   "sub-second authenticated TTL",
-				mutate: func(c *SessionConfig) { c.AuthenticatedTTL = 500 * time.Millisecond },
-				want:   "TW_SESSION_AUTHENTICATED_TTL must be at least 1s; got 500ms",
+				name:   "sub-second authenticated idle TTL",
+				mutate: func(c *SessionConfig) { c.AuthenticatedIdleTTL = 500 * time.Millisecond },
+				want:   "TW_SESSION_AUTHENTICATED_IDLE_TTL must be at least 1s; got 500ms",
+			},
+			{
+				name:   "zero authenticated absolute TTL",
+				mutate: func(c *SessionConfig) { c.AuthenticatedAbsoluteTTL = 0 },
+				want:   "TW_SESSION_AUTHENTICATED_ABSOLUTE_TTL must be at least 1s; got 0s",
+			},
+			{
+				name:   "negative authenticated absolute TTL",
+				mutate: func(c *SessionConfig) { c.AuthenticatedAbsoluteTTL = -time.Second },
+				want:   "TW_SESSION_AUTHENTICATED_ABSOLUTE_TTL must be at least 1s; got -1s",
+			},
+			{
+				name:   "sub-second authenticated absolute TTL",
+				mutate: func(c *SessionConfig) { c.AuthenticatedAbsoluteTTL = 500 * time.Millisecond },
+				want:   "TW_SESSION_AUTHENTICATED_ABSOLUTE_TTL must be at least 1s; got 500ms",
 			},
 			{
 				name:   "unknown store provider",

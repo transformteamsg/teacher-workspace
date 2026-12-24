@@ -110,10 +110,11 @@ func New(cfg *config.Config) (*Handler, error) {
 // described in [middleware.CSRF].
 func (h *Handler) Routes(store session.Store) http.Handler {
 	sessionOpts := middleware.SessionOptions{
-		Name:             h.cfg.Session.Name,
-		DefaultTTL:       h.cfg.Session.DefaultTTL,
-		AuthenticatedTTL: h.cfg.Session.AuthenticatedTTL,
-		Secure:           h.cfg.Session.Secure,
+		Name:                     h.cfg.Session.Name,
+		DefaultTTL:               h.cfg.Session.DefaultTTL,
+		AuthenticatedIdleTTL:     h.cfg.Session.AuthenticatedIdleTTL,
+		AuthenticatedAbsoluteTTL: h.cfg.Session.AuthenticatedAbsoluteTTL,
+		Secure:                   h.cfg.Session.Secure,
 	}
 
 	app := http.NewServeMux()
