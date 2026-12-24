@@ -87,6 +87,25 @@ func TestHandler_index(t *testing.T) {
 		}
 	})
 
+	t.Run("omits PostHog settings when analytics is disabled", func(t *testing.T) {
+		h := &Handler{
+			cfg:           &config.Config{},
+			indexTemplate: newPreloadedStateTemplate(),
+		}
+
+		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+		ctx = middleware.WithSession(ctx, session.New())
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
+		rec := httptest.NewRecorder()
+
+		h.index().ServeHTTP(rec, req)
+
+		state := decodePreloadedState(t, rec.Body.String())
+		if got := state.PostHog; got != nil {
+			t.Errorf("want state.PostHog: omitted; got: %s", got)
+		}
+	})
+
 	t.Run("offers only the registered apps the session's school is allowed", func(t *testing.T) {
 		const (
 			postsRemote    = `{"name":"pg","entry":"https://posts.example.com/mf-manifest.json"}`

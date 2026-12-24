@@ -5,24 +5,18 @@ import {
   getAnalyticsScreen,
   sanitizeEventProperties,
 } from './analytics-events';
-
-const token = import.meta.env.PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
-const host = import.meta.env.PUBLIC_POSTHOG_HOST?.trim();
+import { preloadedState } from './stores/preloaded-state';
 
 // Resolves to undefined when the SDK fails to load, so a blocked request never breaks the app.
 let client: Promise<PostHog | undefined> | undefined;
 
 export function initAnalytics() {
-  if (!token && !host) return;
-  if (!token || !host) {
-    // oxlint-disable-next-line no-console
-    console.warn('PostHog requires both PUBLIC_POSTHOG_PROJECT_TOKEN and PUBLIC_POSTHOG_HOST.');
-    return;
-  }
+  if (!preloadedState.posthog) return;
+  const { projectToken, host } = preloadedState.posthog;
 
   client = import('posthog-js').then(
     ({ default: posthog }) => {
-      initPostHog(posthog, token, host);
+      initPostHog(posthog, projectToken, host);
       return posthog;
     },
     () => undefined,

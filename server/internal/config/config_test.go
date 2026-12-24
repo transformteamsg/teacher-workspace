@@ -246,6 +246,23 @@ func TestConfig_Validate(t *testing.T) {
 		}
 	})
 
+	t.Run("accepts PostHog settings from the environment", func(t *testing.T) {
+		t.Chdir(t.TempDir())
+		t.Setenv("TW_POSTHOG_PROJECT_TOKEN", " phc_test ")
+		t.Setenv("TW_POSTHOG_HOST", " https://analytics.example.com/ingest ")
+		cfg := validConfig()
+		if err := dotenv.Load(&cfg); err != nil {
+			t.Fatalf("dotenv.Load: %v", err)
+		}
+
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("want err: nil; got: %v", err)
+		}
+		if want, got := (PostHogConfig{ProjectToken: "phc_test", Host: "https://analytics.example.com/ingest"}), cfg.PostHog; want != got {
+			t.Errorf("want cfg.PostHog: %+v; got: %+v", want, got)
+		}
+	})
+
 	t.Run("rejects invalid values", func(t *testing.T) {
 		for _, test := range []struct {
 			name   string
@@ -256,6 +273,37 @@ func TestConfig_Validate(t *testing.T) {
 				name:   "unknown env",
 				mutate: func(c *Config) { c.Env = "staging" },
 				want:   `TW_ENV must be "development" or "production"; got "staging"`,
+			},
+			{
+				name:   "PostHog token without a host",
+				mutate: func(c *Config) { c.PostHog.ProjectToken = "phc_test" },
+				want:   "TW_POSTHOG_PROJECT_TOKEN and TW_POSTHOG_HOST must be set together",
+			},
+			{
+				name:   "PostHog host without a token",
+				mutate: func(c *Config) { c.PostHog.Host = "https://us.i.posthog.com" },
+				want:   "TW_POSTHOG_PROJECT_TOKEN and TW_POSTHOG_HOST must be set together",
+			},
+			{
+				name: "PostHog host without a scheme",
+				mutate: func(c *Config) {
+					c.PostHog = PostHogConfig{ProjectToken: "phc_test", Host: "us.i.posthog.com"}
+				},
+				want: "TW_POSTHOG_HOST must be an absolute HTTP or HTTPS URL without user credentials",
+			},
+			{
+				name: "PostHog host with a query string",
+				mutate: func(c *Config) {
+					c.PostHog = PostHogConfig{ProjectToken: "phc_test", Host: "https://analytics.example.com/ingest?test=1"}
+				},
+				want: "TW_POSTHOG_HOST must not include a query string or fragment",
+			},
+			{
+				name: "PostHog host with a fragment",
+				mutate: func(c *Config) {
+					c.PostHog = PostHogConfig{ProjectToken: "phc_test", Host: "https://analytics.example.com/ingest#test"}
+				},
+				want: "TW_POSTHOG_HOST must not include a query string or fragment",
 			},
 			{
 				name:   "missing dev server URL",

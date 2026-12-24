@@ -152,6 +152,14 @@ type PreloadedState struct {
 	// User is the signed-in user, or nil when the page is served to a user who
 	// is not logged in.
 	User *User `json:"user,omitempty"`
+
+	PostHog *PostHog `json:"posthog,omitempty"`
+}
+
+// PostHog is the public analytics configuration the page receives.
+type PostHog struct {
+	ProjectToken string `json:"projectToken"`
+	Host         string `json:"host"`
 }
 
 // Remote is a reference to a Module Federation remote.
@@ -190,6 +198,10 @@ type User struct {
 // text response is written instead.
 func (h *Handler) renderIndexTemplate(w http.ResponseWriter, r *http.Request, state *PreloadedState) {
 	logger := middleware.LoggerFromContext(r.Context())
+
+	if cfg := h.cfg.PostHog; cfg.ProjectToken != "" {
+		state.PostHog = &PostHog{ProjectToken: cfg.ProjectToken, Host: cfg.Host}
+	}
 
 	var buf bytes.Buffer
 	if err := h.indexTemplate.Execute(r.Context(), &buf, state); err != nil {

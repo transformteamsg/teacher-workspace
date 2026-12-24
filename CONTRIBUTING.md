@@ -103,6 +103,12 @@ TW_ENV=production go run ./server/cmd/tw
 
 In production the server parses `apps/host/dist/index.html` once at startup and refuses to start when it is missing, so rebuild and restart together.
 
+### Configuring PostHog
+
+Set `TW_POSTHOG_PROJECT_TOKEN` and `TW_POSTHOG_HOST` in the server environment, or in the root `.env` for local development. Use the ingestion base URL without a query string or fragment. Leave both unset to disable analytics. The server refuses to start if only one is set.
+
+Set these variables in the GitLab deployment environment, not in the GitHub release build. Use environment-scoped GitLab variables to inject separate project tokens into the staging and production containers, so the same image can be promoted without mixing events. Both deployments use `TW_ENV=production` and can use the same PostHog host if their projects are in the same region. The old frontend `PUBLIC_POSTHOG_*` variables are no longer read.
+
 ### Running against a local remote
 
 Posts and Groups are served by the `pg` remote, and Student Insights by `student_insights`. Neither is compiled into the host: the server reads their manifest URLs at startup and embeds them in the page. Unset, a remote is not registered and its route shows the 404 page.

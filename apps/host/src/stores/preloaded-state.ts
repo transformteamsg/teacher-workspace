@@ -7,6 +7,12 @@ export interface PreloadedState {
   /** The keys of the apps the server allows this session, such as "posts". */
   apps: readonly string[];
   user?: User;
+  posthog?: PostHogConfig;
+}
+
+interface PostHogConfig {
+  projectToken: string;
+  host: string;
 }
 
 /**
@@ -67,7 +73,22 @@ function isPreloadedState(value: unknown): value is PreloadedState {
     Array.isArray((value as Partial<PreloadedState>).apps) &&
     (value as PreloadedState).apps.every((app) => typeof app === 'string') &&
     ((value as Partial<PreloadedState>).user === undefined ||
-      isUser((value as PreloadedState).user))
+      isUser((value as PreloadedState).user)) &&
+    ((value as Partial<PreloadedState>).posthog === undefined ||
+      isPostHogConfig((value as PreloadedState).posthog))
+  );
+}
+
+function isPostHogConfig(value: unknown): value is PostHogConfig {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'projectToken' in value &&
+    typeof value.projectToken === 'string' &&
+    value.projectToken.trim() !== '' &&
+    'host' in value &&
+    typeof value.host === 'string' &&
+    value.host.trim() !== ''
   );
 }
 
