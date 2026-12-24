@@ -263,6 +263,9 @@ func TestConfig_Validate(t *testing.T) {
 		}
 		if want, got := (PostHogConfig{ProjectToken: "phc_test", Host: "https://analytics.example.com/ingest"}), cfg.PostHog; want != got {
 			t.Errorf("want cfg.PostHog: %+v; got: %+v", want, got)
+		}
+	})
+
 	t.Run("accepts an authenticated absolute TTL equal to the authenticated idle TTL", func(t *testing.T) {
 		cfg := validConfig()
 		cfg.Session.AuthenticatedAbsoluteTTL = cfg.Session.AuthenticatedIdleTTL
