@@ -59,13 +59,17 @@ func CSRF(reject http.HandlerFunc, opts CSRFOptions) Middleware {
 				return
 			}
 
-			if err := origin.Check(r); err != nil {
-				logger.Warn("rejected cross-origin request", "err", err)
-				// A rejected request must not replace the client's session or issue a new
-				// session cookie, even when it arrives without one, as a cross-site POST
-				// does.
+			// A rejected request must not replace the client's session or issue a new
+			// session cookie, even when it arrives without one, as a cross-site POST
+			// does.
+			discardAndReject := func() {
 				sess.Discard()
 				reject(w, r)
+			}
+
+			if err := origin.Check(r); err != nil {
+				logger.Warn("rejected cross-origin request", "err", err)
+				discardAndReject()
 				return
 			}
 
@@ -83,16 +87,14 @@ func CSRF(reject http.HandlerFunc, opts CSRFOptions) Middleware {
 					}
 
 					logger.Warn("rejected request with an unreadable form body", "err", err)
-					sess.Discard()
-					reject(w, r)
+					discardAndReject()
 					return
 				}
 
 				form, err := url.ParseQuery(string(body))
 				if err != nil {
 					logger.Warn("rejected request with a malformed form body", "err", err)
-					sess.Discard()
-					reject(w, r)
+					discardAndReject()
 					return
 				}
 				token = form.Get(opts.FormField)
@@ -104,8 +106,7 @@ func CSRF(reject http.HandlerFunc, opts CSRFOptions) Middleware {
 
 			if !sess.VerifyCSRFToken(token) {
 				logger.Warn("rejected request without a valid CSRF token")
-				sess.Discard()
-				reject(w, r)
+				discardAndReject()
 				return
 			}
 
