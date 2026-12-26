@@ -103,8 +103,9 @@ func New(cfg *config.Config) (*Handler, error) {
 // Every route except the static assets, open or not, is protected by
 // [middleware.CSRF]. A request under /api/ must carry its token in the
 // X-CSRF-Token header, and any other request can carry it in the csrf_token form
-// field instead. A request that is rejected is never checked for a logged-in
-// user, and leaves the client's session cookie as it is.
+// field instead. A request that is rejected gets a 403, which under /api/ carries
+// the invalid_csrf_token error code. It is never checked for a logged-in user, and
+// leaves the client's session cookie as it is.
 func (h *Handler) Routes(store session.Store) http.Handler {
 	sessionOpts := middleware.SessionOptions{
 		Name:                     h.cfg.Session.Name,
@@ -131,7 +132,7 @@ func (h *Handler) Routes(store session.Store) http.Handler {
 	mux.Handle("/api/", middleware.Chain(
 		app,
 		middleware.Session(store, sessionOpts),
-		middleware.CSRF(render403, middleware.CSRFOptions{}),
+		middleware.CSRF(renderInvalidCSRFToken, middleware.CSRFOptions{}),
 	))
 	mux.Handle("/", middleware.Chain(
 		app,
@@ -226,6 +227,17 @@ func render403(w http.ResponseWriter, r *http.Request) {
 
 	httputil.RenderJSON(w, logger, http.StatusForbidden, &httputil.ErrorResponse{
 		Message: http.StatusText(http.StatusForbidden),
+	})
+}
+
+// renderInvalidCSRFToken writes a 403 JSON error response with the
+// invalid_csrf_token code, which tells it apart from a 403 sent by a remote app
+// backend.
+func renderInvalidCSRFToken(w http.ResponseWriter, r *http.Request) {
+	logger := middleware.LoggerFromContext(r.Context())
+	httputil.RenderJSON(w, logger, http.StatusForbidden, &httputil.ErrorResponse{
+		Code:    "invalid_csrf_token",
+		Message: "Invalid CSRF token",
 	})
 }
 

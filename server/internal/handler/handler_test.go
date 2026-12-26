@@ -283,6 +283,98 @@ func TestHandler_Routes(t *testing.T) {
 			t.Error("want reached: false; got: true")
 		}
 	})
+
+	t.Run("responds with the invalid_csrf_token code to a POST request under /api/ with a token from an earlier session", func(t *testing.T) {
+		h := &Handler{
+			cfg: &config.Config{
+				Session: config.SessionConfig{
+					Name:                     "tw_session",
+					DefaultTTL:               time.Hour,
+					AuthenticatedIdleTTL:     time.Hour,
+					AuthenticatedAbsoluteTTL: 24 * time.Hour,
+				},
+				Edupass: config.EdupassConfig{
+					EndSessionURL:         &url.URL{Scheme: "https", Host: "edupass.example.com", Path: "/oauth2/logout"},
+					PostLogoutRedirectURL: &url.URL{Scheme: "https", Host: "tw.example.com", Path: "/login"},
+				},
+			},
+		}
+
+		store := memstore.New()
+		ended := session.New()
+		ended.SetUser(session.User{Email: "teacher@example.com"})
+		current := session.New()
+		current.SetUser(session.User{Email: "teacher@example.com"})
+		if err := session.Commit(t.Context(), store, current, time.Hour); err != nil {
+			t.Fatalf("session.Commit: %v", err)
+		}
+
+		for _, test := range []struct {
+			name      string
+			sessionID string
+		}{
+			{
+				name:      "when the user is signed out",
+				sessionID: ended.ID(),
+			},
+			{
+				name:      "when the user has signed in again",
+				sessionID: current.ID(),
+			},
+		} {
+			t.Run(test.name, func(t *testing.T) {
+				ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+				req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/posts/hello", nil)
+				req.AddCookie(&http.Cookie{Name: "tw_session", Value: test.sessionID})
+				req.Header.Set("Sec-Fetch-Site", "same-origin")
+				req.Header.Set("X-CSRF-Token", ended.CSRFToken())
+				rec := httptest.NewRecorder()
+
+				h.Routes(store).ServeHTTP(rec, req)
+
+				if want, got := http.StatusForbidden, rec.Code; want != got {
+					t.Errorf("want status: %d; got: %d", want, got)
+				}
+				var body struct {
+					Code string `json:"code"`
+				}
+				if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+					t.Fatalf("json.Unmarshal: %v", err)
+				}
+				if want, got := "invalid_csrf_token", body.Code; want != got {
+					t.Errorf("want body.Code: %q; got: %q", want, got)
+				}
+			})
+		}
+	})
+
+	t.Run("responds with a 401 to a signed-out GET request under /api/", func(t *testing.T) {
+		h := &Handler{
+			cfg: &config.Config{
+				Session: config.SessionConfig{
+					Name:                     "tw_session",
+					DefaultTTL:               time.Hour,
+					AuthenticatedIdleTTL:     time.Hour,
+					AuthenticatedAbsoluteTTL: 24 * time.Hour,
+				},
+				Edupass: config.EdupassConfig{
+					EndSessionURL:         &url.URL{Scheme: "https", Host: "edupass.example.com", Path: "/oauth2/logout"},
+					PostLogoutRedirectURL: &url.URL{Scheme: "https", Host: "tw.example.com", Path: "/login"},
+				},
+			},
+		}
+
+		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/posts/hello", nil)
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		rec := httptest.NewRecorder()
+
+		h.Routes(memstore.New()).ServeHTTP(rec, req)
+
+		if want, got := http.StatusUnauthorized, rec.Code; want != got {
+			t.Errorf("want status: %d; got: %d", want, got)
+		}
+	})
 }
 
 func TestRender401(t *testing.T) {
@@ -378,6 +470,38 @@ func TestRender403(t *testing.T) {
 		}
 		if want, got := http.StatusText(http.StatusForbidden), rec.Body.String(); want != got {
 			t.Errorf("want rec.Body.String(): %q; got: %q", want, got)
+		}
+	})
+}
+
+func TestRenderInvalidCSRFToken(t *testing.T) {
+	t.Run("writes a 403 JSON error response with the invalid_csrf_token code", func(t *testing.T) {
+		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/posts/hello", nil)
+		rec := httptest.NewRecorder()
+
+		renderInvalidCSRFToken(rec, req)
+
+		if want, got := http.StatusForbidden, rec.Code; want != got {
+			t.Errorf("want status: %d; got: %d", want, got)
+		}
+		if want, got := httputil.MIMEApplicationJSONCharsetUTF8, rec.Header().Get("Content-Type"); want != got {
+			t.Errorf("want Content-Type: %q; got: %q", want, got)
+		}
+
+		var body struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("json.Unmarshal: %v", err)
+		}
+		if want, got := "invalid_csrf_token", body.Code; want != got {
+			t.Errorf("want body.Code: %q; got: %q", want, got)
+		}
+		if want, got := "Invalid CSRF token", body.Message; want != got {
+			t.Errorf("want body.Message: %q; got: %q", want, got)
 		}
 	})
 }
