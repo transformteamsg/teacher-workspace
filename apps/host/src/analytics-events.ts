@@ -1,3 +1,4 @@
+import type { CaptureResult } from 'posthog-js';
 import { matchPath } from 'react-router';
 
 const screens = [
@@ -57,4 +58,21 @@ export function sanitizeEventProperties(
     approved[key] = value;
   }
   return approved;
+}
+
+export function toSendableEvent(event: CaptureResult | null, token: string) {
+  if (!event) return null;
+  const approved = sanitizeEventProperties(event.event, event.properties);
+  if (!approved) return null;
+
+  return {
+    ...event,
+    properties: {
+      ...approved,
+      source: 'teacher_workspace_host',
+      token,
+      distinct_id: event.properties?.distinct_id,
+      $process_person_profile: false,
+    },
+  };
 }

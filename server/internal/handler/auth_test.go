@@ -136,7 +136,7 @@ func TestHandler_login(t *testing.T) {
 		state := decodePreloadedState(t, rec.Body.String())
 		var settings PostHog
 		if err := json.Unmarshal(state.PostHog, &settings); err != nil {
-			t.Fatalf("want PostHog JSON to decode; got: %v", err)
+			t.Fatalf("json.Unmarshal: %v", err)
 		}
 		if want, got := "phc_staging", settings.ProjectToken; want != got {
 			t.Errorf("want settings.ProjectToken: %q; got: %q", want, got)

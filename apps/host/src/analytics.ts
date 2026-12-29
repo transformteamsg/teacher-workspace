@@ -1,10 +1,6 @@
 import type { PostHog } from 'posthog-js';
 
-import {
-  type AnalyticsEvent,
-  getAnalyticsScreen,
-  sanitizeEventProperties,
-} from './analytics-events';
+import { type AnalyticsEvent, getAnalyticsScreen, toSendableEvent } from './analytics-events';
 import type { PostHogConfig } from './stores/preloaded-state';
 
 // Resolves to undefined when the SDK fails to load, so a blocked request never breaks the app.
@@ -35,23 +31,7 @@ function initPostHog(posthog: PostHog, token: string, host: string) {
     advanced_disable_flags: true,
     person_profiles: 'never',
     persistence: 'memory',
-    before_send(event) {
-      if (!event) return null;
-      const approved = sanitizeEventProperties(event.event, event.properties);
-      if (!approved) return null;
-
-      // The SDK adds URLs and referrers even to manually captured events.
-      return {
-        ...event,
-        properties: {
-          ...approved,
-          source: 'teacher_workspace_host',
-          token,
-          distinct_id: event.properties?.distinct_id,
-          $process_person_profile: false,
-        },
-      };
-    },
+    before_send: (event) => toSendableEvent(event, token),
   });
 }
 

@@ -154,6 +154,7 @@ type PreloadedState struct {
 	// is not logged in.
 	User *User `json:"user,omitempty"`
 
+	// PostHog holds the browser analytics settings, or is nil when analytics is disabled.
 	PostHog *PostHog `json:"posthog,omitempty"`
 }
 
