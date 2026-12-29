@@ -2,6 +2,7 @@ import { CalendarClock, CircleHelp, Home, Layers, Mail, Users } from 'lucide-rea
 import type { LucideIcon } from 'lucide-react';
 import { Link, useMatch } from 'react-router';
 
+import { track } from '~/analytics';
 import TeacherWorkspaceLogo from '~/assets/logos/teacher-workspace.svg?react';
 import { Badge } from '~/components/ui/badge';
 import {
@@ -153,6 +154,7 @@ export function AppSidebar() {
                 />
               }
               tooltip="Help"
+              onClick={() => track('help_link_clicked', { placement: 'sidebar' })}
             >
               <CircleHelp className="tw:size-4" />
               <span className={RAIL_TEXT_CLASS}>Help</span>

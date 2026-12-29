@@ -1,3 +1,6 @@
+import { useEffect } from 'react';
+
+import { track } from '~/analytics';
 import AllEars from '~/assets/logos/allears.svg?react';
 import Allocate from '~/assets/logos/allocate.svg?react';
 import Appraiser from '~/assets/logos/appraiser.svg?react';
@@ -162,6 +165,10 @@ function getGreeting(): string {
 }
 
 export default function HomeView() {
+  useEffect(() => {
+    track('page_viewed');
+  }, []);
+
   return (
     <main className="tw:mx-auto tw:flex tw:max-w-page tw:flex-col tw:gap-8 tw:px-4 tw:py-4.5">
       <h1 className="tw:py-0 tw:text-center tw:text-2xl tw:font-semibold tw:text-foreground">

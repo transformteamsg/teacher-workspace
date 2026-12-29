@@ -46,6 +46,7 @@ type embeddedPreloadedState struct {
 	Remotes   json.RawMessage `json:"remotes"`
 	Apps      json.RawMessage `json:"apps"`
 	User      json.RawMessage `json:"user"`
+	PostHog   json.RawMessage `json:"posthog"`
 }
 
 // decodePreloadedState returns the preloaded state embedded in body, a page

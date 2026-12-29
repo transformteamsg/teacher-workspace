@@ -117,6 +117,35 @@ func TestHandler_login(t *testing.T) {
 		}
 	})
 
+	t.Run("embeds the deployment's PostHog settings on the login page", func(t *testing.T) {
+		h := &Handler{
+			cfg: &config.Config{PostHog: config.PostHogConfig{
+				ProjectToken: "phc_staging",
+				Host:         "https://us.i.posthog.com",
+			}},
+			indexTemplate: newPreloadedStateTemplate(),
+		}
+
+		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
+		ctx = middleware.WithSession(ctx, session.New())
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/login", nil)
+		rec := httptest.NewRecorder()
+
+		h.login(rec, req)
+
+		state := decodePreloadedState(t, rec.Body.String())
+		var settings PostHog
+		if err := json.Unmarshal(state.PostHog, &settings); err != nil {
+			t.Fatalf("json.Unmarshal: %v", err)
+		}
+		if want, got := "phc_staging", settings.ProjectToken; want != got {
+			t.Errorf("want settings.ProjectToken: %q; got: %q", want, got)
+		}
+		if want, got := "https://us.i.posthog.com", settings.Host; want != got {
+			t.Errorf("want settings.Host: %q; got: %q", want, got)
+		}
+	})
+
 	t.Run("redirects a user who is already logged in", func(t *testing.T) {
 		for _, test := range []struct {
 			name   string

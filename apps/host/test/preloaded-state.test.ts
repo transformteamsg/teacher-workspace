@@ -29,6 +29,30 @@ afterEach(() => {
 });
 
 describe('preloadedState', () => {
+  it('holds the PostHog configuration the page embeds', async () => {
+    const posthog = { projectToken: 'phc_staging', host: 'https://us.i.posthog.com' };
+    const { preloadedState } = await importStore({
+      csrfToken: 'token',
+      remotes: [],
+      apps: [],
+      posthog,
+    });
+
+    assert.deepEqual(preloadedState.posthog, posthog);
+  });
+
+  it('throws when the page embeds incomplete PostHog configuration', async () => {
+    await assert.rejects(
+      importStore({
+        csrfToken: 'token',
+        remotes: [],
+        apps: [],
+        posthog: { projectToken: 'phc_staging' },
+      }),
+      /Page has no valid preloaded state/,
+    );
+  });
+
   describe('holds the user the page embeds', () => {
     const tests = [
       { name: 'when they have attributes', user },
