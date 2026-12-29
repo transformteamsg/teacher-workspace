@@ -69,7 +69,7 @@ func TestHandler_login(t *testing.T) {
 	})
 
 	t.Run("serves the login page to a user who is not logged in", func(t *testing.T) {
-		h := &Handler{cfg: &config.Config{}, indexTemplate: stubTemplate{}}
+		h := &Handler{indexTemplate: stubTemplate{}}
 
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, session.New())
@@ -94,7 +94,7 @@ func TestHandler_login(t *testing.T) {
 	})
 
 	t.Run("serves the login page with empty lists of remotes and apps", func(t *testing.T) {
-		h := &Handler{cfg: &config.Config{}, indexTemplate: newPreloadedStateTemplate()}
+		h := &Handler{indexTemplate: newPreloadedStateTemplate()}
 
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, session.New())

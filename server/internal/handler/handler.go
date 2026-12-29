@@ -201,8 +201,10 @@ type User struct {
 func (h *Handler) renderIndexTemplate(w http.ResponseWriter, r *http.Request, state *PreloadedState) {
 	logger := middleware.LoggerFromContext(r.Context())
 
-	if cfg := h.cfg.PostHog; cfg.ProjectToken != "" {
-		state.PostHog = &PostHog{ProjectToken: cfg.ProjectToken, Host: cfg.Host}
+	if h.cfg != nil {
+		if cfg := h.cfg.PostHog; cfg.ProjectToken != "" && cfg.Host != "" {
+			state.PostHog = &PostHog{ProjectToken: cfg.ProjectToken, Host: cfg.Host}
+		}
 	}
 
 	var buf bytes.Buffer

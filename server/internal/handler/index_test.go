@@ -87,11 +87,8 @@ func TestHandler_index(t *testing.T) {
 		}
 	})
 
-	t.Run("omits PostHog settings when analytics is disabled", func(t *testing.T) {
-		h := &Handler{
-			cfg:           &config.Config{},
-			indexTemplate: newPreloadedStateTemplate(),
-		}
+	t.Run("omits PostHog settings when the handler has no config", func(t *testing.T) {
+		h := &Handler{indexTemplate: newPreloadedStateTemplate()}
 
 		ctx := middleware.WithLogger(t.Context(), slog.New(slog.DiscardHandler))
 		ctx = middleware.WithSession(ctx, session.New())
