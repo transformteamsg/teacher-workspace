@@ -52,8 +52,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 // logout returns the handler that destroys the session, logging out its user
 // if it has one, and redirects to the Edupass end-session endpoint, which ends
 // the Edupass session and returns the user to the login page. It redirects
-// whether or not the session has a user, so a user whose Teacher Workspace
-// session has already ended still ends their Edupass session.
+// whether or not the session has a user.
 //
 // The handler responds with 500 if the request has no session.
 func (h *Handler) logout() http.Handler {
@@ -419,30 +418,6 @@ func (h *Handler) authEdupassCallback(w http.ResponseWriter, r *http.Request) {
 func redirectToLogin(w http.ResponseWriter, r *http.Request) {
 	logger := middleware.LoggerFromContext(r.Context())
 	httputil.Redirect(w, logger, http.StatusSeeOther, loginURL(r.URL.RequestURI(), ""))
-}
-
-// renderUnauthorized writes a 401 JSON error response.
-func renderUnauthorized(w http.ResponseWriter, r *http.Request) {
-	logger := middleware.LoggerFromContext(r.Context())
-	httputil.RenderJSON(w, logger, http.StatusUnauthorized, &httputil.ErrorResponse{
-		Message: http.StatusText(http.StatusUnauthorized),
-	})
-}
-
-// renderForbidden writes a 403 JSON error response.
-func renderForbidden(w http.ResponseWriter, r *http.Request) {
-	logger := middleware.LoggerFromContext(r.Context())
-	httputil.RenderJSON(w, logger, http.StatusForbidden, &httputil.ErrorResponse{
-		Message: http.StatusText(http.StatusForbidden),
-	})
-}
-
-// renderNotFound writes a 404 JSON error response.
-func renderNotFound(w http.ResponseWriter, r *http.Request) {
-	logger := middleware.LoggerFromContext(r.Context())
-	httputil.RenderJSON(w, logger, http.StatusNotFound, &httputil.ErrorResponse{
-		Message: http.StatusText(http.StatusNotFound),
-	})
 }
 
 // safeReturnTo returns candidate if it is safe to redirect to, and fallback
