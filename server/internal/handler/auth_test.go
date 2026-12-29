@@ -328,7 +328,7 @@ func TestHandler_authEdupass(t *testing.T) {
 
 		h.authEdupass(rec, req)
 
-		if want, got := http.StatusFound, rec.Code; want != got {
+		if want, got := http.StatusSeeOther, rec.Code; want != got {
 			t.Errorf("want status: %d; got: %d", want, got)
 		}
 

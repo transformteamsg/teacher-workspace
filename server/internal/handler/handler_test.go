@@ -48,7 +48,7 @@ func TestHandler_Routes(t *testing.T) {
 
 		h.Routes(store).ServeHTTP(rec, req)
 
-		if want, got := http.StatusFound, rec.Code; want != got {
+		if want, got := http.StatusSeeOther, rec.Code; want != got {
 			t.Errorf("want status: %d; got: %d", want, got)
 		}
 		location, err := rec.Result().Location()

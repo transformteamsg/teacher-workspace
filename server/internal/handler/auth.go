@@ -130,7 +130,7 @@ func (h *Handler) authEdupass(w http.ResponseWriter, r *http.Request) {
 		oauth2.S256ChallengeOption(codeVerifier),
 	)
 
-	httputil.Redirect(w, logger, http.StatusFound, authURL)
+	httputil.Redirect(w, logger, http.StatusSeeOther, authURL)
 }
 
 // authEdupassCallback completes the pending login started by
