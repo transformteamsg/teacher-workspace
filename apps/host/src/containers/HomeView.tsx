@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 
 import { track } from '~/analytics';
 import AllEars from '~/assets/logos/allears.svg?react';
@@ -165,10 +165,7 @@ function getGreeting(): string {
 }
 
 export default function HomeView() {
-  const didTrackView = useRef(false);
   useEffect(() => {
-    if (didTrackView.current) return;
-    didTrackView.current = true;
     track('page_viewed');
   }, []);
 
