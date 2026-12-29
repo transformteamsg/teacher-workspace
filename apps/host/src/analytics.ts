@@ -5,14 +5,14 @@ import {
   getAnalyticsScreen,
   sanitizeEventProperties,
 } from './analytics-events';
-import { preloadedState } from './stores/preloaded-state';
+import type { PostHogConfig } from './stores/preloaded-state';
 
 // Resolves to undefined when the SDK fails to load, so a blocked request never breaks the app.
 let client: Promise<PostHog | undefined> | undefined;
 
-export function initAnalytics() {
-  if (!preloadedState.posthog) return;
-  const { projectToken, host } = preloadedState.posthog;
+export function initAnalytics(config: PostHogConfig | undefined) {
+  if (!config) return;
+  const { projectToken, host } = config;
 
   client = import('posthog-js').then(
     ({ default: posthog }) => {

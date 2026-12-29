@@ -10,7 +10,7 @@ export interface PreloadedState {
   posthog?: PostHogConfig;
 }
 
-interface PostHogConfig {
+export interface PostHogConfig {
   projectToken: string;
   host: string;
 }

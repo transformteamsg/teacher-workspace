@@ -105,9 +105,9 @@ In production the server parses `apps/host/dist/index.html` once at startup and 
 
 ### Configuring PostHog
 
-Set `TW_POSTHOG_PROJECT_TOKEN` and `TW_POSTHOG_HOST` in the server environment, or in the root `.env` for local development. Use the ingestion base URL without a query string or fragment. Leave both unset to disable analytics. The server refuses to start if only one is set.
+Set `TW_POSTHOG_PROJECT_TOKEN` and `TW_POSTHOG_HOST` in the server environment. Use the ingestion base URL without a query string or fragment. Leave both unset for local development to keep analytics disabled. The server refuses to start if only one is set.
 
-Set these variables in the GitLab deployment environment, not in the GitHub release build. Use environment-scoped GitLab variables to inject separate project tokens into the staging and production containers, so the same image can be promoted without mixing events. Both deployments use `TW_ENV=production` and can use the same PostHog host if their projects are in the same region. The old frontend `PUBLIC_POSTHOG_*` variables are no longer read.
+Set these variables in the GitLab deployment environment, not in the GitHub release build. Use environment-scoped GitLab variables to inject separate project tokens into the staging and production containers, so the same image can be promoted without mixing events. Both deployments use `TW_ENV=production` and can use the same PostHog host if their projects are in the same region.
 
 ### Running against a local remote
 

@@ -11,7 +11,7 @@ import App from './App';
 // Register the remotes immediately so that remote routes can load their modules.
 registerRemotes([...preloadedState.remotes]);
 
-initAnalytics();
+initAnalytics(preloadedState.posthog);
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Page has no #root element');

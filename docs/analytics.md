@@ -26,20 +26,18 @@ The sidebar belongs to the host and appears on multiple pages. A Help click on P
 
 ## Events in use
 
-| Event | Properties currently sent | What it measures |
+| Event | Properties sent | What it measures |
 | --- | --- | --- |
 | `page_viewed` | `source`, `app: 'app_shelf'`, `page: 'home'` | The App Shelf was shown. A reload or a return to the page can count as another view. |
 | `help_link_clicked` | `source`, current `app` and `page`, `placement: 'sidebar'` | The user activated the sidebar Help link, not that they submitted feedback. |
 
-Only the App Shelf emits `page_viewed` today. To report Help clicks per App Shelf view, filter both events to `app: 'app_shelf'` and `page: 'home'` over the same period. Don't calculate that ratio for other pages until they emit page views too.
+Only the App Shelf emits `page_viewed`. To report Help clicks per App Shelf view, filter both events to `app: 'app_shelf'` and `page: 'home'` over the same period. Don't calculate that ratio for other pages until they emit page views too.
 
 ## Add and verify an event
 
 1. Write down what the event measures, when it fires, and which properties a report needs.
 2. For a host event, register its name and approved values in the [event catalog](../apps/host/src/analytics-events.ts). Call `track()` from the page or component that owns the action. The [host sender](../apps/host/src/analytics.ts) rejects unregistered events or invalid values and strips unapproved properties before sending.
 3. Don't send raw URLs, teacher or student identifiers, user-entered text, or auth data. Keep autocapture and session replay off unless separately reviewed and approved.
-4. Use mock Edupass and an approved PostHog test project at [localhost:3000](http://localhost:3000/). In Live Events, confirm the action sends exactly one event with the expected name and approved properties, and that unrelated actions don't trigger it.
+4. Verify on staging with an approved PostHog test project. In Live Events, confirm the action sends exactly one event with the expected name and approved properties, and that unrelated actions don't trigger it.
 
-The host pilot is optional. Set `PUBLIC_POSTHOG_PROJECT_TOKEN` and `PUBLIC_POSTHOG_HOST` in `apps/host/.env` or in the shell before starting the host. Use a public project token, never a personal API key. Without both settings, the host doesn't send analytics.
-
-Pull request images are built without PostHog settings. To enable analytics in release images, set both values as GitHub Actions repository variables before the release build. The frontend reads them at build time, so setting them on a running container has no effect.
+PostHog is configured at server runtime, not during the frontend build. Follow [Configuring PostHog](../CONTRIBUTING.md#configuring-posthog) for deployment setup. Use a public project token, never a personal API key.

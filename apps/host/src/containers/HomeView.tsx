@@ -167,7 +167,6 @@ function getGreeting(): string {
 export default function HomeView() {
   const didTrackView = useRef(false);
   useEffect(() => {
-    // Strict Mode can run this effect twice for the same page mount.
     if (didTrackView.current) return;
     didTrackView.current = true;
     track('page_viewed');
