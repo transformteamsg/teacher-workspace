@@ -25,6 +25,7 @@ Versions stay in the `0.0.x` series while the host shell is pre-release, so this
 
 ### Chores 🧹
 
+- chore(`mise.toml`): allow the `pnpm` install script so its native binary is used ([#379](https://github.com/transformteamsg/teacher-workspace/pull/379)) ([522327a](https://github.com/transformteamsg/teacher-workspace/commit/522327a))
 - chore(`toolchain`): bump `node` from `24.22.1` to `26.15.1` ([#377](https://github.com/transformteamsg/teacher-workspace/pull/377)) ([bc41297](https://github.com/transformteamsg/teacher-workspace/commit/bc41297))
 - chore(`toolchain`): bump `pnpm` from `11.22.0` to `12.31.0` ([#376](https://github.com/transformteamsg/teacher-workspace/pull/376)) ([6bf1239](https://github.com/transformteamsg/teacher-workspace/commit/6bf1239))
 - chore(`host`): add PostHog tracking for App Shelf views and Help clicks ([#357](https://github.com/transformteamsg/teacher-workspace/pull/357)) ([cac0337](https://github.com/transformteamsg/teacher-workspace/commit/cac0337))
