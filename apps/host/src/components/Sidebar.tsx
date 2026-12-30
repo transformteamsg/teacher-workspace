@@ -187,6 +187,7 @@ export function AppSidebar() {
                 {helpLinks.map((link) => (
                   <DropdownMenuItem
                     key={link.title}
+                    className="tw:max-sm:py-3"
                     render={<a href={link.href} target="_blank" rel="noopener noreferrer" />}
                   >
                     <link.icon />
