@@ -2,6 +2,34 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.0.9 (2026-12-30)
+
+Closes several security findings: signed-in sessions now end 30 days after sign-in however active they are, every state-changing request (sign-in and sign-out included) needs a valid CSRF token, and every response carries `Strict-Transport-Security`, `X-Frame-Options` and `Referrer-Policy`. The page now gives remote apps the teacher's Edupass role code and attributes, and the host can send App Shelf views and Help clicks to PostHog, which stays off unless configured.
+
+`TW_SESSION_AUTHENTICATED_TTL` is renamed `TW_SESSION_AUTHENTICATED_IDLE_TTL`, and the old name is silently ignored: rename it in each deployed environment that sets it before deploying this version. Sessions signed in before the upgrade are discarded, so teachers have to sign in again ([#358](https://github.com/transformteamsg/teacher-workspace/pull/358)). `Strict-Transport-Security` covers subdomains and lasts a year in each browser, so confirm that nothing under a Teacher Workspace hostname needs plain HTTP before deploying this version ([#375](https://github.com/transformteamsg/teacher-workspace/pull/375)).
+
+Remote apps now get a 403 with the code `invalid_csrf_token`, not a 401, for a state-changing `/api/` request from an ended session, and should reload the page when they see it ([#367](https://github.com/transformteamsg/teacher-workspace/pull/367)).
+
+Versions stay in the `0.0.x` series while the host shell is pre-release, so this is a patch bump despite the feature below.
+
+### Features ✨
+
+- feat(`mock-edupass`): add a `staff-21` account at a school with a known name ([#347](https://github.com/transformteamsg/teacher-workspace/pull/347)) ([e1fa8a5](https://github.com/transformteamsg/teacher-workspace/commit/e1fa8a5))
+
+### Bug Fixes 🐛
+
+- fix(`server`): send `Strict-Transport-Security`, `X-Frame-Options` and `Referrer-Policy` on every response ([#375](https://github.com/transformteamsg/teacher-workspace/pull/375)) ([c1754bd](https://github.com/transformteamsg/teacher-workspace/commit/c1754bd))
+- fix(`server/handler`): start the Edupass login with a form `POST` that carries a CSRF token ([#368](https://github.com/transformteamsg/teacher-workspace/pull/368)) ([11c8552](https://github.com/transformteamsg/teacher-workspace/commit/11c8552))
+- fix(`server`): check a CSRF token on every state-changing request, including sign-out ([#367](https://github.com/transformteamsg/teacher-workspace/pull/367)) ([48b888b](https://github.com/transformteamsg/teacher-workspace/commit/48b888b))
+- fix(`server`): end signed-in sessions after an absolute lifetime ([#358](https://github.com/transformteamsg/teacher-workspace/pull/358)) ([d6ec65b](https://github.com/transformteamsg/teacher-workspace/commit/d6ec65b))
+
+### Chores 🧹
+
+- chore(`toolchain`): bump `node` from `24.22.1` to `26.15.1` ([#377](https://github.com/transformteamsg/teacher-workspace/pull/377)) ([bc41297](https://github.com/transformteamsg/teacher-workspace/commit/bc41297))
+- chore(`toolchain`): bump `pnpm` from `11.22.0` to `12.31.0` ([#376](https://github.com/transformteamsg/teacher-workspace/pull/376)) ([6bf1239](https://github.com/transformteamsg/teacher-workspace/commit/6bf1239))
+- chore(`host`): add PostHog tracking for App Shelf views and Help clicks ([#357](https://github.com/transformteamsg/teacher-workspace/pull/357)) ([cac0337](https://github.com/transformteamsg/teacher-workspace/commit/cac0337))
+- chore(`server/handler`): expose the Edupass role code and attributes in the preloaded state ([#344](https://github.com/transformteamsg/teacher-workspace/pull/344)) ([49d5266](https://github.com/transformteamsg/teacher-workspace/commit/49d5266))
+
 ## 0.0.8 (2026-11-23)
 
 Offers each remote app only to the schools its allowlist allows: the host shows a teacher only the apps their school is allowed, and the server refuses and logs proxied requests from schools that are not. The profile menu now shows the teacher's school name, and the login page reloads when the browser restores it from the back/forward cache.
