@@ -29,3 +29,6 @@ url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-arm64.tar.gz"
 [[tools."npm:pnpm"]]
 version = "12.31.0"
 backend = "npm:pnpm"
+
+[tools."npm:pnpm".options]
+allow_builds = '["pnpm"]'
