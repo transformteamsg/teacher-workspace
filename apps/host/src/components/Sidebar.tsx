@@ -1,10 +1,26 @@
-import { CalendarClock, CircleHelp, Home, Layers, Mail, Users } from 'lucide-react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  CalendarClock,
+  CircleHelp,
+  Home,
+  Layers,
+  Mail,
+  MessageSquare,
+  Users,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Link, useMatch } from 'react-router';
 
 import { track } from '~/analytics';
 import TeacherWorkspaceLogo from '~/assets/logos/teacher-workspace.svg?react';
 import { Badge } from '~/components/ui/badge';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
 import {
   Sidebar as SidebarRoot,
   SidebarContent,
@@ -42,6 +58,19 @@ const communicationsItems: NavItem[] = [
 
 const manageItems: NavItem[] = [
   { title: 'Student groups', icon: Layers, to: '/groups', app: 'groups' },
+];
+
+const helpLinks = [
+  {
+    title: 'Send feedback',
+    icon: MessageSquare,
+    href: 'https://go.gov.sg/teacherworkspace-feedback',
+  },
+  {
+    title: 'Help center',
+    icon: BookOpen,
+    href: 'https://view.ducks.ai.tech.gov.sg/d/tw-guide',
+  },
 ];
 
 // Text that exists only in the expanded rail. Collapsing: fade and blur out in
@@ -145,20 +174,29 @@ export function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              render={
-                <a
-                  href="https://go.gov.sg/teacherworkspace-feedback"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                />
-              }
-              tooltip="Help"
-              onClick={() => track('help_link_clicked', { placement: 'sidebar' })}
+            <DropdownMenu
+              onOpenChange={(open) => {
+                if (open) track('help_link_clicked', { placement: 'sidebar' });
+              }}
             >
-              <CircleHelp className="tw:size-4" />
-              <span className={RAIL_TEXT_CLASS}>Help</span>
-            </SidebarMenuButton>
+              <SidebarMenuButton render={<DropdownMenuTrigger />} tooltip="Help">
+                <CircleHelp className="tw:size-4" />
+                <span className={RAIL_TEXT_CLASS}>Help</span>
+              </SidebarMenuButton>
+              <DropdownMenuContent side="top" className="tw:min-w-60">
+                {helpLinks.map((link) => (
+                  <DropdownMenuItem
+                    key={link.title}
+                    render={<a href={link.href} target="_blank" rel="noopener noreferrer" />}
+                  >
+                    <link.icon />
+                    {link.title}
+                    <span className="tw:sr-only">(opens in a new tab)</span>
+                    <ArrowUpRight className="tw:ml-auto tw:size-3.5 tw:text-muted-foreground" />
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

@@ -29,7 +29,7 @@ The sidebar belongs to the host and appears on multiple pages. A Help click on P
 | Event | Properties sent | What it measures |
 | --- | --- | --- |
 | `page_viewed` | `source`, `app: 'app_shelf'`, `page: 'home'` | The App Shelf was shown. A reload or a return to the page can count as another view. |
-| `help_link_clicked` | `source`, current `app` and `page`, `placement: 'sidebar'` | The user activated the sidebar Help link, not that they submitted feedback. |
+| `help_link_clicked` | `source`, current `app` and `page`, `placement: 'sidebar'` | The user opened the sidebar Help menu, not that they followed one of its links. |
 
 Only the App Shelf emits `page_viewed`. To report Help clicks per App Shelf view, filter both events to `app: 'app_shelf'` and `page: 'home'` over the same period. Don't calculate that ratio for other pages until they emit page views too.
 
