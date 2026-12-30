@@ -107,6 +107,7 @@ func main() {
 			h.Routes(store),
 			middleware.RequestID,
 			middleware.RequestLog,
+			middleware.SecurityHeaders,
 			middleware.Recover,
 		),
 		ReadHeaderTimeout: cfg.Server.ReadHeaderTimeout,
