@@ -15,7 +15,7 @@ export default function RootLayout() {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="tw:min-w-0">
         <header
           className={cn(
             'tw:sticky tw:top-0 tw:z-30 tw:flex tw:h-14 tw:items-center tw:justify-between tw:bg-background tw:px-2 tw:transition-shadow tw:duration-200',
