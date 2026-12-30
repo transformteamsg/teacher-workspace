@@ -14,7 +14,7 @@ WORKDIR /app
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 RUN mkdir $PNPM_HOME && \
-        wget -qO- "https://github.com/pnpm/pnpm/releases/download/v11.22.0/pnpm-linux-arm64.tar.gz" | tar -xzf - -C "$PNPM_HOME" && \
+        wget -qO- "https://github.com/pnpm/pnpm/releases/download/v12.31.0/pnpm-linux-arm64.tar.gz" | tar -xzf - -C "$PNPM_HOME" && \
         ln -s $PNPM_HOME/pnpm /usr/local/bin/pnpm
 
 # Fetch all dependencies into the virtual store.

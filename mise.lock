@@ -27,5 +27,5 @@ checksum = "sha256:89c682593d76cd44233fa53b1563264e7de9cbb189cad169135c5b4fadfbc
 url = "https://nodejs.org/dist/v24.22.1/node-v24.22.1-darwin-arm64.tar.gz"
 
 [[tools."npm:pnpm"]]
-version = "11.22.0"
+version = "12.31.0"
 backend = "npm:pnpm"
