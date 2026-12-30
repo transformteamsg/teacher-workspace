@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -995,6 +996,36 @@ func TestNewRemoteBackendProxy(t *testing.T) {
 		}
 		if want, got := "Hello world!", rec.Body.String(); want != got {
 			t.Errorf("want: %q; got: %q", want, got)
+		}
+	})
+
+	t.Run("keeps the server's security headers over the remote backend's", func(t *testing.T) {
+		remoteBackendURL := newRemoteBackend(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Strict-Transport-Security", "max-age=0")
+			w.Header().Set("X-Frame-Options", "deny")
+			w.Header().Set("Referrer-Policy", "unsafe-url")
+			w.WriteHeader(http.StatusCreated)
+		}))
+
+		req := httptest.NewRequest(http.MethodGet, "/hello", nil)
+		rec := httptest.NewRecorder()
+		rec.Header().Set("Strict-Transport-Security", "max-age=60")
+		rec.Header().Set("X-Frame-Options", "sameorigin")
+		rec.Header().Set("Referrer-Policy", "no-referrer")
+
+		newRemoteBackendProxy(remoteBackendURL, 5*time.Minute, 5*time.Minute).ServeHTTP(rec, req)
+
+		if want, got := http.StatusCreated, rec.Code; want != got {
+			t.Fatalf("want rec.Code: %d; got: %d", want, got)
+		}
+		if want, got := []string{"max-age=60"}, rec.Header().Values("Strict-Transport-Security"); !slices.Equal(want, got) {
+			t.Errorf("want Strict-Transport-Security: %q; got: %q", want, got)
+		}
+		if want, got := []string{"sameorigin"}, rec.Header().Values("X-Frame-Options"); !slices.Equal(want, got) {
+			t.Errorf("want X-Frame-Options: %q; got: %q", want, got)
+		}
+		if want, got := []string{"no-referrer"}, rec.Header().Values("Referrer-Policy"); !slices.Equal(want, got) {
+			t.Errorf("want Referrer-Policy: %q; got: %q", want, got)
 		}
 	})
 
