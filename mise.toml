@@ -12,7 +12,7 @@ run = "golangci-lint run"
 "github:golangci/golangci-lint" = "2.14.0"
 go = "1.27.3"
 node = "24.22.1"
-"npm:pnpm" = "11.22.0"
+"npm:pnpm" = "12.31.0"
 
 [settings]
 lockfile = true
