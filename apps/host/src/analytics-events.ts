@@ -17,8 +17,12 @@ export function getAnalyticsScreen(pathname: string) {
 
 const eventCatalog = {
   page_viewed: {},
+  help_menu_opened: {
+    placement: ['sidebar'],
+  },
   help_link_clicked: {
     placement: ['sidebar'],
+    link: ['send_feedback', 'help_centre'],
   },
 } as const satisfies Record<string, Record<string, readonly string[]>>;
 

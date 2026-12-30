@@ -63,15 +63,17 @@ const manageItems: NavItem[] = [
 const helpLinks = [
   {
     title: 'Send feedback',
+    analyticsLink: 'send_feedback',
     icon: MessageSquare,
     href: 'https://go.gov.sg/teacherworkspace-feedback',
   },
   {
     title: 'Help centre',
+    analyticsLink: 'help_centre',
     icon: BookOpen,
     href: 'https://view.ducks.ai.tech.gov.sg/d/tw-guide',
   },
-];
+] as const;
 
 // Text that exists only in the expanded rail. Collapsing: fade and blur out in
 // 100ms so nothing is caught mid-truncate while the width moves. Expanding:
@@ -176,7 +178,7 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <DropdownMenu
               onOpenChange={(open) => {
-                if (open) track('help_link_clicked', { placement: 'sidebar' });
+                if (open) track('help_menu_opened', { placement: 'sidebar' });
               }}
             >
               <SidebarMenuButton render={<DropdownMenuTrigger />} tooltip="Help">
@@ -189,6 +191,9 @@ export function AppSidebar() {
                     key={link.title}
                     className="tw:max-sm:py-3"
                     render={<a href={link.href} target="_blank" rel="noopener noreferrer" />}
+                    onClick={() =>
+                      track('help_link_clicked', { placement: 'sidebar', link: link.analyticsLink })
+                    }
                   >
                     <link.icon />
                     {link.title}
