@@ -224,6 +224,13 @@ func newRemoteBackendProxy(target *url.URL, timeout, streamTimeout time.Duration
 		proxy.ModifyResponse = func(resp *http.Response) error {
 			resp.Header.Del("Set-Cookie")
 
+			// The proxy appends the remote backend's headers to those already on
+			// the response, so these would add to the values
+			// [middleware.SecurityHeaders] sets rather than give way to them.
+			resp.Header.Del("Strict-Transport-Security")
+			resp.Header.Del("X-Frame-Options")
+			resp.Header.Del("Referrer-Policy")
+
 			mediaType, _, _ := mime.ParseMediaType(resp.Header.Get(httputil.HeaderContentType))
 			switch {
 			case resp.StatusCode == http.StatusSwitchingProtocols:
