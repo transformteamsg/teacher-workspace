@@ -67,7 +67,7 @@ const helpLinks = [
     href: 'https://go.gov.sg/teacherworkspace-feedback',
   },
   {
-    title: 'Help center',
+    title: 'Help centre',
     icon: BookOpen,
     href: 'https://view.ducks.ai.tech.gov.sg/d/tw-guide',
   },
