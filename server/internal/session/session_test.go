@@ -992,55 +992,6 @@ func TestSession_Get(t *testing.T) {
 	})
 }
 
-func TestSession_GetAndDelete(t *testing.T) {
-	t.Run("returns the value stored under the key", func(t *testing.T) {
-		sess := New()
-		sess.Set("key", "value")
-
-		val, ok := sess.GetAndDelete[string]("key")
-
-		if !ok {
-			t.Fatal("want ok: true; got: false")
-		}
-		if want := "value"; want != val {
-			t.Errorf("want val: %q; got: %q", want, val)
-		}
-	})
-
-	t.Run("removes the value stored under the key", func(t *testing.T) {
-		sess := New()
-		sess.Set("key", "value")
-
-		sess.GetAndDelete[string]("key")
-
-		if _, ok := sess.Get[any]("key"); ok {
-			t.Error("want sess.Get[any](\"key\") ok: false; got: true")
-		}
-	})
-
-	t.Run("reports false for a missing key", func(t *testing.T) {
-		sess := New()
-		sess.Set("other", "value")
-
-		_, ok := sess.GetAndDelete[string]("key")
-
-		if ok {
-			t.Error("want ok: false; got: true")
-		}
-	})
-
-	t.Run("removes a value of another type", func(t *testing.T) {
-		sess := New()
-		sess.Set("key", 1)
-
-		sess.GetAndDelete[string]("key")
-
-		if _, ok := sess.Get[any]("key"); ok {
-			t.Error("want sess.Get[any](\"key\") ok: false; got: true")
-		}
-	})
-}
-
 func TestSession_Set(t *testing.T) {
 	t.Run("stores the value under the key", func(t *testing.T) {
 		sess := New()

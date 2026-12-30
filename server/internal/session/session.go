@@ -229,14 +229,6 @@ func (s *Session) Get[T any](key string) (T, bool) {
 	return v, ok
 }
 
-// GetAndDelete returns what [Session.Get] returns for key, and removes key from
-// the session. The key is removed even when its value is not of type T.
-func (s *Session) GetAndDelete[T any](key string) (T, bool) {
-	v, ok := s.data[key].(T)
-	delete(s.data, key)
-	return v, ok
-}
-
 // Set stores val under key. val must be encodable as JSON.
 func (s *Session) Set(key string, val any) {
 	if s.data == nil {
