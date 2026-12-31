@@ -19,19 +19,23 @@ Use `snake_case` for property names and fixed values. Add a property only when i
 | `app` | The product area the user was viewing: `app_shelf`, `student_insights`, or `parents_gateway`. | Required on host UI events. The sender derives it from the current screen. |
 | `page` | The screen within `app`, such as `home`, `posts`, or `groups`. | Required on host UI events. The sender uses a fixed label, never a URL, route parameter, or page title. |
 | `placement` | Where a control appeared, such as `sidebar` or `header`. | Use it when you need to distinguish entry points. It isn't a substitute for `app` or `page`. |
+| `link` | Which link was chosen, such as `send_feedback` or `help_centre`. | Required on `help_link_clicked`. Use a fixed label, never the URL. |
 
 ### Shared UI
 
-The sidebar belongs to the host and appears on multiple pages. A Help click on Posts has `app: 'parents_gateway'`, `page: 'posts'`, and `placement: 'sidebar'`. For an unmapped screen, including a nested remote route the host doesn't recognize, set both `app` and `page` to `unknown`. Exclude `unknown` from page-level ratios.
+The sidebar belongs to the host and appears on multiple pages. Opening the Help menu on Posts sends `app: 'parents_gateway'`, `page: 'posts'`, and `placement: 'sidebar'`. For an unmapped screen, including a nested remote route the host doesn't recognize, set both `app` and `page` to `unknown`. Exclude `unknown` from page-level ratios.
 
 ## Events in use
 
 | Event | Properties sent | What it measures |
 | --- | --- | --- |
 | `page_viewed` | `source`, `app: 'app_shelf'`, `page: 'home'` | The App Shelf was shown. A reload or a return to the page can count as another view. |
-| `help_link_clicked` | `source`, current `app` and `page`, `placement: 'sidebar'` | The user activated the sidebar Help link, not that they submitted feedback. |
+| `help_menu_opened` | `source`, current `app` and `page`, `placement: 'sidebar'` | The user opened the sidebar Help menu, not that they followed one of its links. |
+| `help_link_clicked` | `source`, current `app` and `page`, `placement: 'sidebar'`, `link: 'send_feedback'` or `'help_centre'` | The user chose a link in the Help menu, by click or keyboard. A middle click isn't counted. It doesn't mean the page loaded or the form was submitted. |
 
-Only the App Shelf emits `page_viewed`. To report Help clicks per App Shelf view, filter both events to `app: 'app_shelf'` and `page: 'home'` over the same period. Don't calculate that ratio for other pages until they emit page views too.
+Only the App Shelf emits `page_viewed`. To report Help menu opens per App Shelf view, filter both events to `app: 'app_shelf'` and `page: 'home'` over the same period. Don't calculate that ratio for other pages until they emit page views too.
+
+To see what users chose, break `help_link_clicked` down by `link`. To see how often they chose nothing, use a funnel from `help_menu_opened` to `help_link_clicked`.
 
 ## Add and verify an event
 

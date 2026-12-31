@@ -40,15 +40,31 @@ describe('sanitizeEventProperties', () => {
     assert.equal(sanitizeEventProperties('constructor', {}), null);
   });
 
-  it('keeps the Help link placement without sending its destination', () => {
+  it('keeps the chosen Help link and its placement without sending its destination', () => {
     const result = sanitizeEventProperties('help_link_clicked', {
       app: 'parents_gateway',
       page: 'posts',
       placement: 'sidebar',
+      link: 'send_feedback',
       href: 'https://example.invalid/feedback',
     });
 
-    assert.deepEqual(result, { app: 'parents_gateway', page: 'posts', placement: 'sidebar' });
+    assert.deepEqual(result, {
+      app: 'parents_gateway',
+      page: 'posts',
+      placement: 'sidebar',
+      link: 'send_feedback',
+    });
+  });
+
+  it('keeps the placement when the Help menu is opened', () => {
+    const result = sanitizeEventProperties('help_menu_opened', {
+      app: 'app_shelf',
+      page: 'home',
+      placement: 'sidebar',
+    });
+
+    assert.deepEqual(result, { app: 'app_shelf', page: 'home', placement: 'sidebar' });
   });
 
   it('drops events with missing or unapproved property values', () => {
@@ -58,6 +74,17 @@ describe('sanitizeEventProperties', () => {
       sanitizeEventProperties('help_link_clicked', { app: 'app_shelf', page: 'home' }),
       null,
     );
+    for (const link of [undefined, 'https://example.invalid/feedback']) {
+      assert.equal(
+        sanitizeEventProperties('help_link_clicked', {
+          app: 'app_shelf',
+          page: 'home',
+          placement: 'sidebar',
+          link,
+        }),
+        null,
+      );
+    }
   });
 });
 
@@ -87,7 +114,7 @@ describe('toSendableEvent', () => {
     });
   });
 
-  it('sends a Help click with its placement and without its destination', () => {
+  it('sends a Help link click with the chosen link and without its destination', () => {
     const sent = toSendableEvent(
       {
         uuid: 'event-2',
@@ -96,6 +123,7 @@ describe('toSendableEvent', () => {
           app: 'parents_gateway',
           page: 'posts',
           placement: 'sidebar',
+          link: 'send_feedback',
           distinct_id: 'visitor-1',
           href: 'https://example.invalid/feedback',
         },
@@ -107,6 +135,7 @@ describe('toSendableEvent', () => {
       app: 'parents_gateway',
       page: 'posts',
       placement: 'sidebar',
+      link: 'send_feedback',
       source: 'teacher_workspace_host',
       token: 'phc_test',
       distinct_id: 'visitor-1',
